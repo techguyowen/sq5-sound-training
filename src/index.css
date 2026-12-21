@@ -1,0 +1,308 @@
+@import "tailwindcss";
+
+:root {
+  --bg-console: #0b0e14;
+  --bg-surface: #141923;
+  --bg-elevated: #1c2331;
+  --border-subtle: #283244;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent-cyan: #00b4d8;
+  --accent-amber: #f59e0b;
+  --accent-crimson: #ef4444;
+  --accent-emerald: #10b981;
+
+  --cyan-bg: rgba(0, 180, 216, 0.14);
+  --cyan-border: rgba(0, 180, 216, 0.42);
+  --cyan-text: #67e8f9;
+
+  --emerald-bg: rgba(16, 185, 129, 0.14);
+  --emerald-border: rgba(16, 185, 129, 0.42);
+  --emerald-text: #6ee7b7;
+
+  --amber-bg: rgba(245, 158, 11, 0.14);
+  --amber-border: rgba(245, 158, 11, 0.42);
+  --amber-text: #fcd34d;
+
+  --rose-bg: rgba(239, 68, 68, 0.14);
+  --rose-border: rgba(239, 68, 68, 0.42);
+  --rose-text: #fca5a5;
+
+  --violet-bg: rgba(139, 92, 246, 0.16);
+  --violet-border: rgba(139, 92, 246, 0.42);
+  --violet-text: #c4b5fd;
+
+  --slate-bg: rgba(148, 163, 184, 0.14);
+  --slate-border: rgba(148, 163, 184, 0.38);
+  --slate-text: #cbd5e1;
+
+  color-scheme: dark;
+}
+
+.light,
+[data-theme="light"] {
+  --bg-console: #f4f6f9;
+  --bg-surface: #ffffff;
+  --bg-elevated: #eef2f7;
+  --border-subtle: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --accent-cyan: #0284c7;
+  --accent-amber: #d97706;
+  --accent-crimson: #dc2626;
+  --accent-emerald: #059669;
+
+  --cyan-bg: #ecfeff;
+  --cyan-border: #67e8f9;
+  --cyan-text: #0e7490;
+
+  --emerald-bg: #ecfdf5;
+  --emerald-border: #6ee7b7;
+  --emerald-text: #047857;
+
+  --amber-bg: #fffbeb;
+  --amber-border: #fcd34d;
+  --amber-text: #92400e;
+
+  --rose-bg: #fef2f2;
+  --rose-border: #fca5a5;
+  --rose-text: #b91c1c;
+
+  --violet-bg: #f5f3ff;
+  --violet-border: #c4b5fd;
+  --violet-text: #6d28d9;
+
+  --slate-bg: #f1f5f9;
+  --slate-border: #cbd5e1;
+  --slate-text: #334155;
+
+  color-scheme: light;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-console);
+    color: var(--text-primary);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    margin: 0;
+  }
+
+  * {
+    border-color: var(--border-subtle);
+  }
+}
+
+.console-surface,
+.panel-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.console-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.callout-cyan {
+  background-color: var(--cyan-bg);
+  border: 1px solid var(--cyan-border);
+  color: var(--cyan-text);
+}
+
+.callout-emerald {
+  background-color: var(--emerald-bg);
+  border: 1px solid var(--emerald-border);
+  color: var(--emerald-text);
+}
+
+.callout-amber {
+  background-color: var(--amber-bg);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-text);
+}
+
+.callout-rose {
+  background-color: var(--rose-bg);
+  border: 1px solid var(--rose-border);
+  color: var(--rose-text);
+}
+
+.badge-cyan {
+  background-color: var(--cyan-bg);
+  border: 1px solid var(--cyan-border);
+  color: var(--cyan-text);
+}
+
+.badge-emerald {
+  background-color: var(--emerald-bg);
+  border: 1px solid var(--emerald-border);
+  color: var(--emerald-text);
+}
+
+.badge-amber {
+  background-color: var(--amber-bg);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-text);
+}
+
+.badge-rose {
+  background-color: var(--rose-bg);
+  border: 1px solid var(--rose-border);
+  color: var(--rose-text);
+}
+
+.badge-violet {
+  background-color: var(--violet-bg);
+  border: 1px solid var(--violet-border);
+  color: var(--violet-text);
+}
+
+.badge-slate {
+  background-color: var(--slate-bg);
+  border: 1px solid var(--slate-border);
+  color: var(--slate-text);
+}
+
+@media print {
+  :root,
+  .light,
+  [data-theme="light"],
+  [data-theme="dark"] {
+    --bg-console: #ffffff;
+    --bg-surface: #ffffff;
+    --bg-elevated: #f8fafc;
+    --border-subtle: #94a3b8;
+    --text-primary: #0f172a;
+    --text-secondary: #1e293b;
+    --text-muted: #334155;
+    --cyan-bg: #f8fafc;
+    --cyan-border: #64748b;
+    --cyan-text: #0f172a;
+    --emerald-bg: #f8fafc;
+    --emerald-border: #64748b;
+    --emerald-text: #0f172a;
+    --amber-bg: #f8fafc;
+    --amber-border: #64748b;
+    --amber-text: #0f172a;
+    --rose-bg: #f8fafc;
+    --rose-border: #64748b;
+    --rose-text: #0f172a;
+    --violet-bg: #f8fafc;
+    --violet-border: #64748b;
+    --violet-text: #0f172a;
+    --slate-bg: #f8fafc;
+    --slate-border: #64748b;
+    --slate-text: #0f172a;
+    color-scheme: light;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10.5pt;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-clean,
+  .console-surface,
+  .console-elevated,
+  .panel-card,
+  .callout-cyan,
+  .callout-emerald,
+  .callout-amber,
+  .callout-rose,
+  .badge-cyan,
+  .badge-emerald,
+  .badge-amber,
+  .badge-rose,
+  .badge-violet,
+  .badge-slate,
+  table,
+  th,
+  td {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #64748b !important;
+    box-shadow: none !important;
+  }
+
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .overflow-auto,
+  .overflow-hidden {
+    overflow: visible !important;
+  }
+
+  [class*="min-w-"] {
+    min-width: 0 !important;
+  }
+
+  svg {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  svg [fill="#0b0e14"],
+  svg [fill="#0f172a"],
+  svg [fill="#141923"],
+  svg [fill="#1c2331"],
+  svg [fill="#1e293b"] {
+    fill: #ffffff !important;
+  }
+
+  svg [fill="#f1f5f9"],
+  svg [fill="#e2e8f0"],
+  svg [fill="#cbd5e1"],
+  svg [fill="#94a3b8"] {
+    fill: #0f172a !important;
+  }
+
+  input,
+  select,
+  textarea {
+    background: transparent !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    padding: 0 !important;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+
+  th,
+  td {
+    border: 1px solid #334155 !important;
+    padding: 4px 6px !important;
+  }
+
+  tr,
+  .print-clean,
+  svg {
+    break-inside: avoid;
+  }
+}

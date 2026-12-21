@@ -1,0 +1,1909 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
+import {
+  ArrowLeftRight,
+  BookOpen,
+  CheckCircle2,
+  CheckSquare,
+  ClipboardList,
+  Clock,
+  Headphones,
+  Layers,
+  Lightbulb,
+  MessageSquare,
+  Mic2,
+  Plus,
+  Printer,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  Square,
+  Table2,
+  Target,
+  Trash2,
+  UserCheck,
+  Users,
+  Wrench,
+  X,
+} from 'lucide-react';
+import type {
+  ChecklistCategory,
+  GlossaryCategory,
+  MentorHuddleCard,
+  MicGuideCategory,
+  PatchSheetRow,
+  SQ5InputSource,
+} from '../../types/domain';
+import { useProgress } from '../../state/ProgressContext';
+import { exportProgressJson } from '../../state/storage';
+import {
+  CHECKLIST_ITEMS,
+  FREQUENCY_CHEAT_SHEET,
+  GLOSSARY_ENTRIES,
+  MENTOR_HUDDLE_CARDS,
+  MIC_GUIDE_ENTRIES,
+  SITUATIONAL_FLASHCARDS,
+  SQ5_QUICK_REF,
+  TRANSLATOR_ENTRIES,
+} from '../../data/boothTools';
+import { AudioEarLab } from '../curriculum/AudioEarLab';
+
+export type BoothTab =
+  | 'glossary'
+  | 'translator'
+  | 'flashcards'
+  | 'ear-lab'
+  | 'checklists'
+  | 'mic-guide'
+  | 'cheat-sheet'
+  | 'patch-sheet'
+  | 'mentor-huddles';
+
+export interface BoothToolsProps {
+  initialTab?: BoothTab;
+  initialSearch?: string;
+  onTabChange?: (tab: BoothTab) => void;
+}
+
+interface FlashcardItem {
+  id: string;
+  deck: 'glossary' | 'frequencies' | 'situations';
+  tag: string;
+  front: string;
+  frontSub: string;
+  back: string;
+  example: string;
+}
+
+type FlashcardDeckFilter = 'all' | 'glossary' | 'frequencies' | 'situations';
+
+const GLOSSARY_CATEGORIES: (GlossaryCategory | 'All')[] = [
+  'All',
+  'SQ-5 Buttons & Screen',
+  'Audio Basics',
+  'Cables & Stage',
+  'Mixing & Routing',
+];
+
+function getGlossaryCategoryBadgeClass(category: GlossaryCategory): string {
+  switch (category) {
+    case 'SQ-5 Buttons & Screen':
+      return 'badge-cyan';
+    case 'Audio Basics':
+      return 'badge-emerald';
+    case 'Cables & Stage':
+      return 'badge-amber';
+    case 'Mixing & Routing':
+      return 'badge-violet';
+  }
+}
+
+const CHECKLIST_CATEGORIES: ChecklistCategory[] = [
+  'Power & SLink',
+  'Wireless & Mics',
+  'IEMs & SQ4You',
+  'Livestream Check',
+  'Post-Service',
+];
+
+const MIC_CATEGORIES: (MicGuideCategory | 'All')[] = [
+  'All',
+  'Speaking',
+  'Vocals',
+  'Drums',
+  'Instruments',
+  'Playback',
+];
+
+const HUDDLE_AUDIENCES: ('All' | MentorHuddleCard['audience'])[] = [
+  'All',
+  'New Volunteer',
+  'Transitioning Tech',
+  'Team Tabletop',
+];
+
+const VOLUNTEER_SIGNOFF_SKILLS = [
+  'Safe power-up ("Amps Last On") & safe shutdown ("Amps First Off, Home > Shut Down")',
+  'Locate LR vs. Aux Mix Select keys and return to LR immediately after monitor adjustments',
+  'Mute, Unmute, SEL & safe PAFL headphone check without changing room sound',
+  'Adjust Preamp Gain into yellow 0 dB headroom without clipping red PK LED',
+  'Turn on HPF and trim low-mid mud on a boxy speaking microphone',
+  'Check wireless battery status, RF/AF bars & locate backup handheld mic on Ch 2',
+  'Run MG 1 (Band Mute / SK2) cleanly for the Worship → Sermon transition',
+  'Confirm SQ-Drive USB recording & Aux 3 (Livestream) feed before doors open',
+];
+
+const GLOSSARY_CARDS: FlashcardItem[] = GLOSSARY_ENTRIES.map((g) => ({
+  id: `card-${g.id}`,
+  deck: 'glossary',
+  tag: g.category,
+  front: g.term,
+  frontSub: g.shortLabel ?? 'Glossary Term',
+  back: g.plainEnglish,
+  example: g.sundayExample,
+}));
+
+const FREQUENCY_CARDS: FlashcardItem[] = FREQUENCY_CHEAT_SHEET.map((f, idx) => ({
+  id: `card-freq-${idx}`,
+  deck: 'frequencies',
+  tag: 'Frequency Band',
+  front: f.range,
+  frontSub: 'What band, character & fix?',
+  back: `${f.name}: ${f.character} Problem sign: ${f.problemSign}`,
+  example: `Fix: ${f.fix}`,
+}));
+
+const SITUATIONAL_CARDS: FlashcardItem[] = SITUATIONAL_FLASHCARDS.map((s) => ({
+  id: `card-${s.id}`,
+  deck: 'situations',
+  tag: s.tag,
+  front: s.prompt,
+  frontSub: 'Sunday Situation · What do you do?',
+  back: s.answer,
+  example: `SQ-5 Habit: ${s.sq5Habit}`,
+}));
+
+const FLASHCARD_DECK: FlashcardItem[] = [
+  ...GLOSSARY_CARDS,
+  ...FREQUENCY_CARDS,
+  ...SITUATIONAL_CARDS,
+];
+
+const SUNDAY_POCKET_HABITS = [
+  'Amps Last On, Amps First Off — always finish Home > Shut Down before pulling power.',
+  'Mix Select returns to White/Cyan LR immediately after every Aux or FX send move.',
+  'Mute the channel before toggling +48V Phantom Power (wait 2 seconds to settle).',
+  'Set Preamp Gain once into yellow 0 dB (= -18 dBFS); mix live with faders.',
+  'Clear any lit amber PAFL button so headphones and main meter return to Main LR.',
+  'Check Sunday Live I/O patch (LOC/SLK, not USB VSC) & wireless batteries >= 75%.',
+];
+
+const SQ5_COLOR_DECODER: { label: string; meaning: string; badgeClass: string }[] = [
+  { label: 'Red MUTE', meaning: 'Solid = local; short flash = MG/DCA; long flash = both', badgeClass: 'badge-rose' },
+  { label: 'Green SEL', meaning: 'Opens channel on screen (zero room change)', badgeClass: 'badge-emerald' },
+  { label: 'Amber PAFL', meaning: 'Private headphone solo & 12-LED meter', badgeClass: 'badge-amber' },
+  { label: 'Blue Aux', meaning: 'Faders edit IEM / Livestream send (NOT room!)', badgeClass: 'badge-cyan' },
+  { label: 'Magenta Group', meaning: 'Faders route/trim Audio Group bus', badgeClass: 'badge-violet' },
+  { label: 'White/Cyan LR', meaning: 'Safe home base — faders control sanctuary', badgeClass: 'badge-slate' },
+];
+
+const POCKET_SHORTCUTS = [
+  { key: 'LR → Assign → SEL', desc: 'Toggle channel assignment into Main LR or selected bus' },
+  { key: 'SK2 (Rhythm / MG 1)', desc: 'Mutes guitars & bass — keeps Keys (ch6) live for prayer' },
+  { key: 'SK7 (Next Scene)', desc: 'Sim/Companion cycles 1 → 2 → 3 → 1 (native SQ-5 can’t skip Sc 4; park VSC at 99+)' },
+  { key: 'Reset + Tap / Fader', desc: 'Reset param; hold Reset + fader UP = 0 dB, DOWN = -∞' },
+  { key: 'Home > Shut Down', desc: 'Deselect active screen key to reach Home, then shut down' },
+];
+
+export function BoothTools({
+  initialTab = 'glossary',
+  initialSearch = '',
+  onTabChange,
+}: BoothToolsProps) {
+  const {
+    progress,
+    toggleChecklistItem,
+    resetChecklist,
+    updatePatchRow,
+    resetPatchSheet,
+    reviewFlashcard,
+    importProgress,
+  } = useProgress();
+
+  const [activeTab, setActiveTab] = useState<BoothTab>(initialTab);
+  const [glossarySearch, setGlossarySearch] = useState(
+    initialTab === 'glossary' ? initialSearch : '',
+  );
+  const [glossaryCategory, setGlossaryCategory] = useState<GlossaryCategory | 'All'>('All');
+  const [translatorSearch, setTranslatorSearch] = useState(
+    initialTab === 'translator' ? initialSearch : '',
+  );
+  const [micSearch, setMicSearch] = useState(initialTab === 'mic-guide' ? initialSearch : '');
+  const [micCategory, setMicCategory] = useState<MicGuideCategory | 'All'>('All');
+  const [huddleAudience, setHuddleAudience] = useState<'All' | MentorHuddleCard['audience']>('All');
+  const [printingHuddleId, setPrintingHuddleId] = useState<string | null>(null);
+  const [printingPocketCard, setPrintingPocketCard] = useState(false);
+  const [showSignOffCard, setShowSignOffCard] = useState(false);
+
+  const [deckFilter, setDeckFilter] = useState<FlashcardDeckFilter>('all');
+  const [cardMode, setCardMode] = useState<'due' | 'all'>('due');
+  const [cardIndex, setCardIndex] = useState(0);
+  const [cardFlipped, setCardFlipped] = useState(false);
+
+  const [socketDrafts, setSocketDrafts] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+    if (initialSearch) {
+      if (initialTab === 'glossary') {
+        setGlossarySearch(initialSearch);
+        setGlossaryCategory('All');
+      } else if (initialTab === 'translator') {
+        setTranslatorSearch(initialSearch);
+      } else if (initialTab === 'mic-guide') {
+        setMicSearch(initialSearch);
+        setMicCategory('All');
+      }
+    }
+  }, [initialTab, initialSearch]);
+
+  const switchTab = (tab: BoothTab) => {
+    setActiveTab(tab);
+    onTabChange?.(tab);
+  };
+
+  const tabs: { id: BoothTab; label: string; icon: typeof ClipboardList }[] = useMemo(
+    () => [
+      { id: 'glossary', label: `Glossary (${GLOSSARY_ENTRIES.length})`, icon: BookOpen },
+      { id: 'translator', label: `Translator (${TRANSLATOR_ENTRIES.length})`, icon: ArrowLeftRight },
+      { id: 'flashcards', label: `Flashcards (${FLASHCARD_DECK.length})`, icon: Layers },
+      { id: 'ear-lab', label: 'Audio Lab', icon: Headphones },
+      { id: 'checklists', label: 'Sunday Checklists', icon: ClipboardList },
+      { id: 'mic-guide', label: 'Mic & EQ Guide', icon: Mic2 },
+      { id: 'cheat-sheet', label: 'Frequency & Quick Ref', icon: SlidersHorizontal },
+      { id: 'patch-sheet', label: 'Patch Sheet', icon: Table2 },
+      { id: 'mentor-huddles', label: '15-Min Huddles', icon: Users },
+    ],
+    [],
+  );
+
+  useEffect(() => {
+    const clearPrintTarget = () => {
+      setPrintingHuddleId(null);
+      setPrintingPocketCard(false);
+    };
+    window.addEventListener('afterprint', clearPrintTarget);
+    return () => window.removeEventListener('afterprint', clearPrintTarget);
+  }, []);
+
+  const handlePrintPocketCard = () => {
+    flushSync(() => setPrintingPocketCard(true));
+    window.print();
+  };
+
+  const handlePrintCheatSheetAll = () => {
+    flushSync(() => setPrintingPocketCard(false));
+    window.print();
+  };
+
+  const handlePrintSingleHuddle = (cardId: string) => {
+    flushSync(() => setPrintingHuddleId(cardId));
+    window.print();
+  };
+
+  const handlePrintAllHuddles = () => {
+    flushSync(() => setPrintingHuddleId(null));
+    window.print();
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const idx = tabs.findIndex((t) => t.id === activeTab);
+    const nextIdx =
+      e.key === 'ArrowRight' ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
+    switchTab(tabs[nextIdx].id);
+  };
+
+  const checkedCount = CHECKLIST_ITEMS.filter((item) => progress.checkedItems[item.id]).length;
+  const checklistPct =
+    CHECKLIST_ITEMS.length > 0 ? Math.round((checkedCount / CHECKLIST_ITEMS.length) * 100) : 0;
+
+  const filteredGlossary = useMemo(() => {
+    const q = glossarySearch.trim().toLowerCase();
+    return GLOSSARY_ENTRIES.filter((entry) => {
+      if (glossaryCategory !== 'All' && entry.category !== glossaryCategory) return false;
+      if (!q) return true;
+      return (
+        entry.term.toLowerCase().includes(q) ||
+        (entry.shortLabel?.toLowerCase().includes(q) ?? false) ||
+        entry.category.toLowerCase().includes(q) ||
+        entry.plainEnglish.toLowerCase().includes(q) ||
+        entry.sundayExample.toLowerCase().includes(q)
+      );
+    });
+  }, [glossarySearch, glossaryCategory]);
+
+  const filteredTranslator = useMemo(() => {
+    const q = translatorSearch.trim().toLowerCase();
+    if (!q) return TRANSLATOR_ENTRIES;
+    return TRANSLATOR_ENTRIES.filter((row) =>
+      [row.concept, row.sq5Term, row.x32Term, row.quTerm, row.analogYamahaTerm, row.whyItMatters]
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [translatorSearch]);
+
+  const filteredMicGuide = useMemo(() => {
+    const q = micSearch.trim().toLowerCase();
+    return MIC_GUIDE_ENTRIES.filter((entry) => {
+      if (micCategory !== 'All' && entry.category !== micCategory) return false;
+      if (!q) return true;
+      return (
+        entry.source.toLowerCase().includes(q) ||
+        entry.recommendedMic.toLowerCase().includes(q) ||
+        entry.eqCuts.toLowerCase().includes(q) ||
+        entry.eqBoosts.toLowerCase().includes(q) ||
+        entry.sq5Tip.toLowerCase().includes(q)
+      );
+    });
+  }, [micSearch, micCategory]);
+
+  const filteredHuddles = useMemo(() => {
+    if (huddleAudience === 'All') return MENTOR_HUDDLE_CARDS;
+    return MENTOR_HUDDLE_CARDS.filter((card) => card.audience === huddleAudience);
+  }, [huddleAudience]);
+
+  const scopedDeck = useMemo(() => {
+    if (deckFilter === 'all') return FLASHCARD_DECK;
+    return FLASHCARD_DECK.filter((card) => card.deck === deckFilter);
+  }, [deckFilter]);
+
+  const dueCards = useMemo(() => {
+    const now = Date.now();
+    return scopedDeck.filter((card) => {
+      const state = progress.flashcardBox[card.id];
+      return !state || state.nextReviewAt <= now;
+    });
+  }, [scopedDeck, progress.flashcardBox]);
+
+  const masteredCount = useMemo(
+    () =>
+      scopedDeck.filter((card) => (progress.flashcardBox[card.id]?.box ?? 1) >= 4).length,
+    [scopedDeck, progress.flashcardBox],
+  );
+
+  const activeDeck = cardMode === 'due' ? dueCards : scopedDeck;
+  const currentCard = activeDeck.length > 0 ? activeDeck[cardIndex % activeDeck.length] : null;
+  const currentCardBox = currentCard ? (progress.flashcardBox[currentCard.id]?.box ?? 1) : 1;
+
+  const handleGradeCard = useCallback(
+    (knewIt: boolean) => {
+      if (!currentCard) return;
+      reviewFlashcard(currentCard.id, knewIt);
+      setCardFlipped(false);
+      if (cardMode === 'all' || !knewIt) {
+        setCardIndex((prev) => (activeDeck.length > 0 ? (prev + 1) % activeDeck.length : 0));
+      } else {
+        setCardIndex((prev) => (activeDeck.length > 1 ? prev % (activeDeck.length - 1) : 0));
+      }
+    },
+    [currentCard, reviewFlashcard, cardMode, activeDeck.length],
+  );
+
+  useEffect(() => {
+    if (activeTab !== 'flashcards') return;
+    const handleKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+      ) {
+        return;
+      }
+      if (e.code === 'Space' && currentCard) {
+        e.preventDefault();
+        setCardFlipped((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [activeTab, currentCard]);
+
+  const persistPatchSheet = (nextRows: PatchSheetRow[]) => {
+    importProgress(exportProgressJson({ ...progress, patchSheet: nextRows }));
+  };
+
+  const handleAddPatchRow = () => {
+    if (progress.patchSheet.length >= 48) return;
+    const used = new Set(progress.patchSheet.map((r) => r.channel));
+    const maxCh = progress.patchSheet.reduce((acc, r) => Math.max(acc, r.channel), 0);
+    let nextCh = maxCh < 48 ? maxCh + 1 : 1;
+    while (used.has(nextCh) && nextCh <= 48) nextCh += 1;
+    if (used.has(nextCh)) {
+      for (let i = 1; i <= 48; i += 1) {
+        if (!used.has(i)) {
+          nextCh = i;
+          break;
+        }
+      }
+    }
+    const nextRows: PatchSheetRow[] = [
+      ...progress.patchSheet,
+      {
+        channel: nextCh,
+        label: `Input ${nextCh}`,
+        source: 'SLink',
+        socket: Math.min(48, nextCh),
+        phantom48v: false,
+        dca: '',
+        notes: '',
+      },
+    ];
+    persistPatchSheet(nextRows);
+  };
+
+  const handleDeletePatchRow = (channel: number) => {
+    if (progress.patchSheet.length <= 1) return;
+    const nextRows = progress.patchSheet.filter((r) => r.channel !== channel);
+    setSocketDrafts((prev) => {
+      const next = { ...prev };
+      delete next[channel];
+      return next;
+    });
+    persistPatchSheet(nextRows);
+  };
+
+  const commitSocketDraft = (channel: number, raw: string) => {
+    const parsed = Number.parseInt(raw, 10);
+    const clamped = Number.isFinite(parsed) ? Math.max(1, Math.min(48, parsed)) : 1;
+    updatePatchRow(channel, { socket: clamped });
+    setSocketDrafts((prev) => {
+      const next = { ...prev };
+      delete next[channel];
+      return next;
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="no-print space-y-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--text-primary)] flex items-center gap-2.5">
+            <ClipboardList className="w-6 h-6 text-[var(--accent-cyan)]" />
+            Booth Reference &amp; Sunday Tools
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
+            Built for Sunday morning reality: plain-English glossary, console translator,
+            spaced-repetition flashcards, interactive audio listening lab, printable checklists,
+            mic/EQ guides, and editable I/O patch sheet.
+          </p>
+        </div>
+
+        <div
+          className="flex flex-wrap gap-2"
+          role="tablist"
+          aria-label="Booth tool sections"
+          onKeyDown={handleTabKeyDown}
+        >
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`tab-${tab.id}`}
+                aria-selected={active}
+                aria-controls={`panel-${tab.id}`}
+                onClick={() => switchTab(tab.id)}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all ${
+                  active
+                    ? 'badge-cyan'
+                    : 'panel-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {activeTab === 'glossary' && (
+        <section
+          role="tabpanel"
+          id="panel-glossary"
+          aria-labelledby="tab-glossary"
+          className="space-y-4"
+        >
+          <div className="panel-card rounded-xl p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  Plain-English SQ-5 &amp; Church Audio Glossary
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Every button, cable, and mixing acronym decoded in plain English — with a
+                  practical Sunday morning example on every card.
+                </p>
+              </div>
+
+              <div className="no-print flex items-center gap-2.5 shrink-0">
+                <span className="text-xs font-mono text-[var(--text-muted)]">
+                  Showing{' '}
+                  <strong className="text-[var(--text-primary)] font-semibold">
+                    {filteredGlossary.length}
+                  </strong>{' '}
+                  of {GLOSSARY_ENTRIES.length} terms
+                </span>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)]"
+                >
+                  <Printer className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+                  Print Glossary
+                </button>
+              </div>
+            </div>
+
+            <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1 border-t border-[var(--border-subtle)]">
+              <div className="flex flex-wrap gap-1.5">
+                {GLOSSARY_CATEGORIES.map((cat) => {
+                  const active = glossaryCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setGlossaryCategory(cat)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                        active
+                          ? 'badge-cyan'
+                          : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="relative w-full lg:w-72">
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={glossarySearch}
+                  onChange={(e) => setGlossarySearch(e.target.value)}
+                  placeholder="Search SEL, PAFL, Gain, XLR, Aux..."
+                  aria-label="Search plain-english glossary"
+                  className="w-full pl-9 pr-8 py-1.5 rounded-lg text-xs bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)]"
+                />
+                {glossarySearch && (
+                  <button
+                    type="button"
+                    onClick={() => setGlossarySearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    aria-label="Clear glossary search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {filteredGlossary.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredGlossary.map((entry) => (
+                <article
+                  key={entry.id}
+                  className="panel-card rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <h3 className="text-base font-bold text-[var(--text-primary)] leading-snug">
+                          {entry.term}
+                        </h3>
+                        {entry.shortLabel && (
+                          <div className="text-[11px] font-mono text-[var(--text-muted)]">
+                            {entry.shortLabel}
+                          </div>
+                        )}
+                      </div>
+
+                      <span
+                        className={`px-2.5 py-1 rounded-md text-[10px] font-mono font-semibold shrink-0 ${getGlossaryCategoryBadgeClass(
+                          entry.category,
+                        )}`}
+                      >
+                        {entry.category}
+                      </span>
+                    </div>
+
+                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                      {entry.plainEnglish}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg callout-emerald px-3.5 py-2.5 flex items-start gap-2.5 text-xs leading-relaxed">
+                    <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div className="text-[var(--text-primary)]">
+                      <span className="font-bold text-[var(--emerald-text)] mr-1.5">On Sunday:</span>
+                      <span>{entry.sundayExample}</span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="panel-card rounded-xl p-8 text-center space-y-2.5">
+              <p className="text-sm text-[var(--text-secondary)]">
+                No glossary terms match your current search or category filter.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setGlossarySearch('');
+                  setGlossaryCategory('All');
+                }}
+                className="text-xs font-semibold text-[var(--accent-cyan)] hover:underline"
+              >
+                Reset glossary filters
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {activeTab === 'translator' && (
+        <section
+          role="tabpanel"
+          id="panel-translator"
+          aria-labelledby="tab-translator"
+          className="panel-card print-clean rounded-xl p-4 sm:p-5 space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
+                X32 / M32 · Qu · Yamaha · Analog → SQ-5 Translator
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                {TRANSLATOR_ENTRIES.length} side-by-side workflow translations to map existing
+                mixing muscle memory straight onto the Allen &amp; Heath SQ-5.
+              </p>
+            </div>
+
+            <div className="no-print flex items-center gap-2">
+              <div className="relative w-full sm:w-64">
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={translatorSearch}
+                  onChange={(e) => setTranslatorSearch(e.target.value)}
+                  placeholder="Search AES50, DCA, PAFL, Mix Bus..."
+                  aria-label="Search console translator matrix"
+                  className="w-full pl-9 pr-8 py-1.5 rounded-lg text-xs bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)]"
+                />
+                {translatorSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setTranslatorSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    aria-label="Clear translator search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)] shrink-0"
+              >
+                <Printer className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+                Print
+              </button>
+            </div>
+          </div>
+
+          {filteredTranslator.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs min-w-[780px]">
+                <thead>
+                  <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
+                    <th className="py-2.5 px-3">Concept</th>
+                    <th className="py-2.5 px-3 text-[var(--accent-cyan)]">SQ-5</th>
+                    <th className="py-2.5 px-3">X32 / M32</th>
+                    <th className="py-2.5 px-3">A&amp;H Qu</th>
+                    <th className="py-2.5 px-3">Yamaha / Analog</th>
+                    <th className="py-2.5 px-3">Why It Matters</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {filteredTranslator.map((row) => (
+                    <tr key={row.id} className="hover:bg-[var(--bg-elevated)]/40">
+                      <td className="py-3 px-3 font-bold text-[var(--text-primary)] align-top whitespace-nowrap">
+                        {row.concept}
+                      </td>
+                      <td className="py-3 px-3 font-semibold text-[var(--cyan-text)] bg-[var(--cyan-bg)]/40 align-top">
+                        {row.sq5Term}
+                      </td>
+                      <td className="py-3 px-3 text-[var(--text-secondary)] align-top">
+                        {row.x32Term}
+                      </td>
+                      <td className="py-3 px-3 text-[var(--text-secondary)] align-top">
+                        {row.quTerm}
+                      </td>
+                      <td className="py-3 px-3 text-[var(--text-secondary)] align-top">
+                        {row.analogYamahaTerm}
+                      </td>
+                      <td className="py-3 px-3 text-[var(--amber-text)] align-top">
+                        {row.whyItMatters}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="p-8 text-center space-y-2">
+              <p className="text-sm text-[var(--text-secondary)]">
+                No console translator rows match &ldquo;{translatorSearch}&rdquo;.
+              </p>
+              <button
+                type="button"
+                onClick={() => setTranslatorSearch('')}
+                className="text-xs font-semibold text-[var(--accent-cyan)] hover:underline"
+              >
+                Reset search
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {activeTab === 'flashcards' && (
+        <section
+          role="tabpanel"
+          id="panel-flashcards"
+          aria-labelledby="tab-flashcards"
+          className="space-y-4"
+        >
+          <div className="panel-card rounded-xl p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  Spaced-Repetition Flashcards (Leitner Box 1–5)
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {GLOSSARY_CARDS.length} Glossary terms + {FREQUENCY_CARDS.length} Frequency bands
+                  + {SITUATIONAL_CARDS.length} Sunday Situations ({FLASHCARD_DECK.length} cards).
+                  Press{' '}
+                  <kbd className="px-1.5 py-0.5 rounded font-mono text-[10px] bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+                    Space
+                  </kbd>{' '}
+                  or click the card to flip.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold badge-amber">
+                  Due: {dueCards.length}
+                </span>
+                <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold badge-emerald">
+                  Mastered: {masteredCount}/{scopedDeck.length}
+                </span>
+                <div className="flex items-center p-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCardMode('due');
+                      setCardIndex(0);
+                      setCardFlipped(false);
+                    }}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                      cardMode === 'due'
+                        ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Due ({dueCards.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCardMode('all');
+                      setCardIndex(0);
+                      setCardFlipped(false);
+                    }}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                      cardMode === 'all'
+                        ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    All ({scopedDeck.length})
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="flex flex-wrap gap-1.5 pt-3 border-t border-[var(--border-subtle)]"
+              role="group"
+              aria-label="Filter flashcard deck"
+            >
+              {(
+                [
+                  { id: 'all', label: `All (${FLASHCARD_DECK.length})` },
+                  { id: 'glossary', label: `Glossary (${GLOSSARY_CARDS.length})` },
+                  { id: 'frequencies', label: `Frequencies (${FREQUENCY_CARDS.length})` },
+                  { id: 'situations', label: `Sunday Situations (${SITUATIONAL_CARDS.length})` },
+                ] as const
+              ).map((deckOpt) => {
+                const active = deckFilter === deckOpt.id;
+                return (
+                  <button
+                    key={deckOpt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setDeckFilter(deckOpt.id);
+                      setCardIndex(0);
+                      setCardFlipped(false);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                      active
+                        ? deckOpt.id === 'situations'
+                          ? 'badge-amber'
+                          : 'badge-cyan'
+                        : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {deckOpt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {currentCard ? (
+            <div className="max-w-2xl mx-auto space-y-4">
+              <div className="flex items-center justify-between text-xs font-mono text-[var(--text-muted)] px-1">
+                <span>
+                  Card {(cardIndex % activeDeck.length) + 1} of {activeDeck.length}
+                </span>
+                <span className="flex items-center gap-2">
+                  <span>Box {currentCardBox} / 5</span>
+                  <span className="inline-flex gap-1">
+                    {[1, 2, 3, 4, 5].map((b) => (
+                      <span
+                        key={b}
+                        className={`w-2.5 h-2.5 rounded-sm border ${
+                          b <= currentCardBox
+                            ? 'bg-[var(--accent-emerald)] border-[var(--accent-emerald)]'
+                            : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)]'
+                        }`}
+                      />
+                    ))}
+                  </span>
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCardFlipped((prev) => !prev)}
+                className="w-full min-h-[260px] panel-card rounded-2xl p-6 sm:p-8 flex flex-col justify-between text-left hover:border-[var(--accent-cyan)]/70 transition-all shadow-sm cursor-pointer"
+                aria-label={cardFlipped ? 'Flip card back to question' : 'Flip card to reveal answer'}
+              >
+                <div className="flex items-center justify-between gap-2 w-full">
+                  <span className="px-2.5 py-1 rounded-md text-[10px] font-mono font-bold uppercase badge-cyan">
+                    {currentCard.tag}
+                  </span>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                    {cardFlipped ? 'ANSWER · Click or Space to flip' : 'TERM · Click or Space to reveal'}
+                  </span>
+                </div>
+
+                {!cardFlipped ? (
+                  <div className="py-6 text-center space-y-2">
+                    <div className="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
+                      {currentCard.front}
+                    </div>
+                    <div className="text-xs font-mono text-[var(--text-muted)]">
+                      {currentCard.frontSub}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="py-4 space-y-3">
+                    <div className="text-lg font-bold text-[var(--text-primary)]">
+                      {currentCard.front}
+                    </div>
+                    <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                      {currentCard.back}
+                    </p>
+                    <div className="rounded-lg p-3 callout-emerald text-xs leading-relaxed">
+                      {currentCard.example}
+                    </div>
+                  </div>
+                )}
+
+                <div className="text-[11px] font-mono text-[var(--text-muted)] text-center">
+                  {cardFlipped ? 'Rate your recall below to schedule next review' : 'Tap anywhere to reveal definition'}
+                </div>
+              </button>
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleGradeCard(false)}
+                  className="py-3 px-4 rounded-xl text-sm font-bold badge-amber hover:brightness-110 transition-all"
+                >
+                  Still Learning (Box 1)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleGradeCard(true)}
+                  className="py-3 px-4 rounded-xl text-sm font-bold badge-emerald hover:brightness-110 transition-all"
+                >
+                  Got It (Box {Math.min(5, currentCardBox + 1)})
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="panel-card rounded-2xl p-10 text-center space-y-3 max-w-xl mx-auto">
+              <CheckCircle2 className="w-10 h-10 text-[var(--accent-emerald)] mx-auto" />
+              <h3 className="text-lg font-bold text-[var(--text-primary)]">All Caught Up!</h3>
+              <p className="text-sm text-[var(--text-secondary)]">
+                Every card is scheduled for a future Leitner review. Switch to All Cards to keep
+                practicing now.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setCardMode('all');
+                  setCardIndex(0);
+                  setCardFlipped(false);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold badge-cyan hover:brightness-110"
+              >
+                Practice All {scopedDeck.length} Cards
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {activeTab === 'checklists' && (
+        <section
+          role="tabpanel"
+          id="panel-checklists"
+          aria-labelledby="tab-checklists"
+          className="space-y-4"
+        >
+          <div className="panel-card rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1.5 flex-1 max-w-lg">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-[var(--text-primary)]">
+                  Sunday Pre-Service &amp; Shutdown Progress
+                </span>
+                <span className="font-mono font-bold text-[var(--accent-cyan)]">
+                  {checkedCount} / {CHECKLIST_ITEMS.length} ({checklistPct}%)
+                </span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                <div
+                  className="h-full bg-[var(--accent-emerald)] transition-all duration-300"
+                  style={{ width: `${checklistPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="no-print flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSignOffCard((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                  showSignOffCard
+                    ? 'badge-emerald'
+                    : 'console-elevated text-[var(--text-primary)] hover:border-[var(--accent-cyan)]'
+                }`}
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                {showSignOffCard ? 'Show Sunday Checklist' : 'First-Sunday Sign-Off Card'}
+              </button>
+              {!showSignOffCard && (
+                <button
+                  type="button"
+                  onClick={resetChecklist}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)]"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Reset for Next Sunday
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--accent-cyan)] text-slate-950 hover:brightness-110"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print
+              </button>
+            </div>
+          </div>
+
+          {showSignOffCard ? (
+            <div className="panel-card print-clean rounded-xl p-6 space-y-5 max-w-3xl">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-4">
+                <div>
+                  <h2 className="text-lg font-bold text-[var(--text-primary)]">
+                    First-Sunday Volunteer Sign-Off Card
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    Shadow a lead tech, demonstrate each SQ-5 core skill once, and keep this card in
+                    the booth binder.
+                  </p>
+                </div>
+                <span className="badge-emerald px-2.5 py-1 rounded-md text-[10px] font-mono font-bold uppercase">
+                  Church Sound Academy
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div className="space-y-1">
+                  <div className="font-mono uppercase text-[10px] text-[var(--text-muted)]">
+                    Volunteer Name
+                  </div>
+                  <div className="border-b border-[var(--border-subtle)] h-7" />
+                </div>
+                <div className="space-y-1">
+                  <div className="font-mono uppercase text-[10px] text-[var(--text-muted)]">
+                    Lead Tech Mentor / Date
+                  </div>
+                  <div className="border-b border-[var(--border-subtle)] h-7" />
+                </div>
+              </div>
+
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
+                    <th className="py-2 pr-3 w-12 text-center">Done</th>
+                    <th className="py-2 pr-3">Hands-On Competency</th>
+                    <th className="py-2 w-28">Initials</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {VOLUNTEER_SIGNOFF_SKILLS.map((skill) => (
+                    <tr key={skill}>
+                      <td className="py-2.5 pr-3 text-center">
+                        <span className="inline-block w-4 h-4 border border-[var(--border-subtle)] rounded-sm" />
+                      </td>
+                      <td className="py-2.5 pr-3 text-[var(--text-primary)]">{skill}</td>
+                      <td className="py-2.5">
+                        <div className="border-b border-[var(--border-subtle)] h-5" />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 text-xs text-[var(--text-secondary)]">
+                <div className="border-t border-[var(--border-subtle)] pt-2">
+                  Cleared for Shadowed Sunday Mix (Signature / Date)
+                </div>
+                <div className="border-t border-[var(--border-subtle)] pt-2">
+                  Cleared for Solo Sunday Operator (Signature / Date)
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {CHECKLIST_CATEGORIES.map((category) => {
+                const items = CHECKLIST_ITEMS.filter((i) => i.category === category);
+                if (items.length === 0) return null;
+                const catDone = items.filter((i) => progress.checkedItems[i.id]).length;
+                return (
+                  <div key={category} className="panel-card print-clean rounded-xl p-4 space-y-3">
+                    <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
+                      <h2 className="text-sm font-bold text-[var(--text-primary)]">{category}</h2>
+                      <span className="text-xs font-mono text-[var(--text-muted)]">
+                        {catDone}/{items.length}
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {items.map((item) => {
+                        const checked = Boolean(progress.checkedItems[item.id]);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="checkbox"
+                            aria-checked={checked}
+                            onClick={() => toggleChecklistItem(item.id)}
+                            className={`w-full text-left flex items-start gap-2.5 p-2 rounded-lg transition-colors ${
+                              checked
+                                ? 'bg-[var(--emerald-bg)]'
+                                : 'hover:bg-[var(--bg-elevated)]'
+                            }`}
+                          >
+                            {checked ? (
+                              <CheckSquare className="w-4 h-4 text-[var(--accent-emerald)] shrink-0 mt-0.5" />
+                            ) : (
+                              <Square className="w-4 h-4 text-[var(--text-muted)] shrink-0 mt-0.5" />
+                            )}
+                            <div className="text-xs leading-snug">
+                              <div
+                                className={
+                                  checked
+                                    ? 'line-through text-[var(--text-muted)] font-medium'
+                                    : 'text-[var(--text-primary)] font-medium'
+                                }
+                              >
+                                {item.text}
+                              </div>
+                              {item.detail && (
+                                <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                                  {item.detail}
+                                </div>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {activeTab === 'mic-guide' && (
+        <section
+          role="tabpanel"
+          id="panel-mic-guide"
+          aria-labelledby="tab-mic-guide"
+          className="space-y-4"
+        >
+          <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-1.5">
+              {MIC_CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setMicCategory(cat)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    micCategory === cat
+                      ? 'badge-cyan'
+                      : 'panel-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 md:w-64">
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={micSearch}
+                  onChange={(e) => setMicSearch(e.target.value)}
+                  placeholder="Search vocal, kick, acoustic..."
+                  aria-label="Search mic and EQ guide"
+                  className="w-full pl-9 pr-8 py-1.5 rounded-lg text-xs panel-card text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)]"
+                />
+                {micSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setMicSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    aria-label="Clear mic guide search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)] shrink-0"
+              >
+                <Printer className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+                Print
+              </button>
+            </div>
+          </div>
+
+          {filteredMicGuide.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredMicGuide.map((entry) => (
+                <div key={entry.id} className="panel-card print-clean rounded-xl p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-bold text-[var(--text-primary)]">
+                        {entry.source}
+                      </h3>
+                      <div className="text-xs text-[var(--accent-cyan)] font-medium">
+                        {entry.recommendedMic}
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase badge-slate shrink-0">
+                      HPF {entry.hpfHz}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <div className="console-elevated rounded-lg p-2.5">
+                      <div className="text-[10px] font-mono uppercase text-[var(--rose-text)] font-bold">
+                        Typical Cuts
+                      </div>
+                      <div className="text-[var(--text-secondary)] mt-0.5">{entry.eqCuts}</div>
+                    </div>
+                    <div className="console-elevated rounded-lg p-2.5">
+                      <div className="text-[10px] font-mono uppercase text-[var(--emerald-text)] font-bold">
+                        Typical Boosts
+                      </div>
+                      <div className="text-[var(--text-secondary)] mt-0.5">{entry.eqBoosts}</div>
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    <span className="font-semibold text-[var(--text-primary)]">Compression: </span>
+                    {entry.compression}
+                  </div>
+
+                  <div className="text-xs px-3 py-2 rounded-lg callout-cyan">
+                    <span className="font-bold mr-1">SQ-5 Tip:</span>
+                    <span className="text-[var(--text-primary)]">{entry.sq5Tip}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="panel-card rounded-xl p-8 text-center space-y-2.5">
+              <p className="text-sm text-[var(--text-secondary)]">
+                No mic or EQ entries match your current search or category filter.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setMicSearch('');
+                  setMicCategory('All');
+                }}
+                className="text-xs font-semibold text-[var(--accent-cyan)] hover:underline"
+              >
+                Reset filters
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {activeTab === 'cheat-sheet' && (
+        <section
+          role="tabpanel"
+          id="panel-cheat-sheet"
+          aria-labelledby="tab-cheat-sheet"
+          className="space-y-6"
+        >
+          <div className="panel-card print-clean rounded-xl p-4 sm:p-5 space-y-4 border-[var(--accent-cyan)]/40">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
+                  <span>1-Page Booth Lamination Card</span>
+                </div>
+                <h2 className="text-lg font-bold text-[var(--text-primary)] mt-0.5">
+                  Sunday Console Pocket Card — Allen &amp; Heath SQ-5
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Print this single page and tape it next to the desk for calm Sunday mornings.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handlePrintPocketCard}
+                className="no-print inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[var(--accent-cyan)] text-slate-950 hover:brightness-110 transition-all shrink-0"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print Pocket Card
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+              <div className="console-elevated rounded-lg p-3.5 space-y-2">
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent-emerald)]">
+                  6 Non-Negotiable Sunday Habits
+                </h3>
+                <ol className="space-y-1.5 text-xs text-[var(--text-primary)] leading-snug">
+                  {SUNDAY_POCKET_HABITS.map((habit, idx) => (
+                    <li key={habit} className="flex items-start gap-2">
+                      <span className="font-mono font-bold text-[var(--accent-emerald)] shrink-0">
+                        {idx + 1}.
+                      </span>
+                      <span>{habit}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              <div className="space-y-3">
+                <div className="rounded-lg callout-cyan p-3.5 space-y-2">
+                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider">
+                    3-Second Panic Reset
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono font-bold text-[var(--text-primary)]">
+                    <span className="px-2 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                      1. Layer A
+                    </span>
+                    <span className="text-[var(--text-muted)]">→</span>
+                    <span className="px-2 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                      2. White/Cyan LR
+                    </span>
+                    <span className="text-[var(--text-muted)]">→</span>
+                    <span className="px-2 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                      3. Processing
+                    </span>
+                    <span className="text-[var(--text-muted)]">→</span>
+                    <span className="px-2 py-1 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                      4. Clear PAFL
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-secondary)]">
+                    None of these 4 taps cut room sound — they return you to home base safely.
+                  </p>
+                </div>
+
+                <div className="console-elevated rounded-lg p-3.5 space-y-2">
+                  <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent-amber)]">
+                    10-Second No-Sound Half-Split Flow
+                  </h3>
+                  <div className="space-y-1 text-[11px] text-[var(--text-primary)] leading-snug">
+                    <div>
+                      <strong>Chromatic LED dark?</strong> Problem is BEFORE the desk → mic mute /
+                      battery / RF vs. AF / XLR / +48V / SLink.
+                    </div>
+                    <div>
+                      <strong>Chromatic LED green?</strong> Signal reached the desk → check red MUTE
+                      (or MG/DCA), Mix Select LR, Master LR at 0, PA amps.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+              <div className="console-elevated rounded-lg p-3.5 space-y-2">
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
+                  SQ-5 Color Decoder
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                  {SQ5_COLOR_DECODER.map((item) => (
+                    <div
+                      key={item.label}
+                      className="flex flex-col gap-0.5 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-2.5 py-1.5"
+                    >
+                      <span
+                        className={`inline-flex self-start px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${item.badgeClass}`}
+                      >
+                        {item.label}
+                      </span>
+                      <span className="text-[var(--text-secondary)] leading-tight">
+                        {item.meaning}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="console-elevated rounded-lg p-3.5 space-y-2">
+                <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
+                  Key Safe Shortcuts
+                </h3>
+                <dl className="space-y-1.5 text-[11px]">
+                  {POCKET_SHORTCUTS.map((sc) => (
+                    <div
+                      key={sc.key}
+                      className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 sm:gap-2 border-b border-[var(--border-subtle)]/60 pb-1 last:border-b-0 last:pb-0"
+                    >
+                      <dt className="font-mono font-bold text-[var(--text-primary)] whitespace-nowrap">
+                        {sc.key}
+                      </dt>
+                      <dd className="text-[var(--text-secondary)] sm:text-right">{sc.desc}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+          </div>
+
+          <div
+            className={`panel-card print-clean rounded-xl p-4 sm:p-5 space-y-3 ${
+              printingPocketCard ? 'no-print' : ''
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
+                Frequency Problem-Solver Cheat Sheet
+              </h2>
+              <button
+                type="button"
+                onClick={handlePrintCheatSheetAll}
+                className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)]"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print Full Reference
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
+                    <th className="py-2 pr-3">Range</th>
+                    <th className="py-2 pr-3">Band Name</th>
+                    <th className="py-2 pr-3">Character</th>
+                    <th className="py-2 pr-3">Problem Sign</th>
+                    <th className="py-2">Quick Fix</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {FREQUENCY_CHEAT_SHEET.map((row) => (
+                    <tr key={row.range} className="hover:bg-[var(--bg-elevated)]/50">
+                      <td className="py-2.5 pr-3 font-mono font-bold text-[var(--accent-cyan)] whitespace-nowrap">
+                        {row.range}
+                      </td>
+                      <td className="py-2.5 pr-3 font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                        {row.name}
+                      </td>
+                      <td className="py-2.5 pr-3 text-[var(--text-secondary)]">{row.character}</td>
+                      <td className="py-2.5 pr-3 text-[var(--amber-text)] font-medium">
+                        {row.problemSign}
+                      </td>
+                      <td className="py-2.5 text-[var(--text-primary)]">{row.fix}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div
+            className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${
+              printingPocketCard ? 'no-print' : ''
+            }`}
+          >
+            {SQ5_QUICK_REF.map((section) => (
+              <div key={section.category} className="panel-card print-clean rounded-xl p-4 space-y-3">
+                <h3 className="text-sm font-bold text-[var(--accent-cyan)] uppercase tracking-wider font-mono">
+                  {section.category}
+                </h3>
+                <dl className="space-y-2.5 text-xs">
+                  {section.items.map((item) => (
+                    <div key={item.label} className="console-elevated rounded-lg p-2.5">
+                      <dt className="font-bold text-[var(--text-primary)]">{item.label}</dt>
+                      <dd className="text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                        {item.detail}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'patch-sheet' && (
+        <section
+          role="tabpanel"
+          id="panel-patch-sheet"
+          aria-labelledby="tab-patch-sheet"
+          className="panel-card print-clean rounded-xl p-4 sm:p-5 space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
+                Editable Church I/O Patch Sheet ({progress.patchSheet.length} Channels)
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Customize to match your sanctuary stagebox and wireless rack. Changes auto-save
+                locally.
+              </p>
+            </div>
+            <div className="no-print flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={progress.patchSheet.length >= 48}
+                onClick={handleAddPatchRow}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold badge-emerald hover:brightness-110 disabled:opacity-40"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Channel Row
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSocketDrafts({});
+                  resetPatchSheet();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)]"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset to Default
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--accent-cyan)] text-slate-950 hover:brightness-110"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print Patch Sheet
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs min-w-[780px]">
+              <thead>
+                <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
+                  <th className="py-2 px-2 w-12">Ch</th>
+                  <th className="py-2 px-2">Channel Label</th>
+                  <th className="py-2 px-2 w-28">Source</th>
+                  <th className="py-2 px-2 w-20">Socket</th>
+                  <th className="py-2 px-2 w-16 text-center">+48V</th>
+                  <th className="py-2 px-2 w-40">DCA</th>
+                  <th className="py-2 px-2">Booth Notes</th>
+                  <th className="no-print py-2 px-2 w-12 text-center">Del</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {progress.patchSheet.map((row) => {
+                  const socketVal =
+                    socketDrafts[row.channel] !== undefined
+                      ? socketDrafts[row.channel]
+                      : String(row.socket);
+                  return (
+                    <tr key={row.channel} className="hover:bg-[var(--bg-elevated)]/40">
+                      <td className="py-1.5 px-2 font-mono font-bold text-[var(--accent-cyan)]">
+                        {row.channel}
+                      </td>
+                      <td className="py-1.5 px-2">
+                        <input
+                          type="text"
+                          value={row.label}
+                          aria-label={`Channel ${row.channel} label`}
+                          onChange={(e) => updatePatchRow(row.channel, { label: e.target.value })}
+                          className="w-full px-2 py-1 rounded bg-[var(--bg-elevated)] border border-transparent focus:border-[var(--accent-cyan)] focus:outline-none text-[var(--text-primary)] font-medium"
+                        />
+                      </td>
+                      <td className="py-1.5 px-2">
+                        <select
+                          value={row.source}
+                          aria-label={`Channel ${row.channel} source`}
+                          onChange={(e) =>
+                            updatePatchRow(row.channel, {
+                              source: e.target.value as SQ5InputSource,
+                            })
+                          }
+                          className="w-full px-2 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-mono"
+                        >
+                          <option value="Local">Local</option>
+                          <option value="SLink">SLink</option>
+                          <option value="USB">USB</option>
+                        </select>
+                      </td>
+                      <td className="py-1.5 px-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={socketVal}
+                          aria-label={`Channel ${row.channel} socket`}
+                          onChange={(e) => {
+                            const cleaned = e.target.value.replace(/[^0-9]/g, '');
+                            setSocketDrafts((prev) => ({ ...prev, [row.channel]: cleaned }));
+                          }}
+                          onBlur={(e) => commitSocketDraft(row.channel, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              commitSocketDraft(row.channel, e.currentTarget.value);
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          className="w-full px-2 py-1 rounded bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-mono"
+                        />
+                      </td>
+                      <td className="py-1.5 px-2 text-center">
+                        <input
+                          type="checkbox"
+                          checked={row.phantom48v}
+                          aria-label={`Channel ${row.channel} +48V phantom power`}
+                          onChange={(e) =>
+                            updatePatchRow(row.channel, { phantom48v: e.target.checked })
+                          }
+                          className="w-4 h-4 accent-rose-500"
+                        />
+                      </td>
+                      <td className="py-1.5 px-2">
+                        <input
+                          type="text"
+                          value={row.dca}
+                          aria-label={`Channel ${row.channel} DCA`}
+                          onChange={(e) => updatePatchRow(row.channel, { dca: e.target.value })}
+                          className="w-full px-2 py-1 rounded bg-[var(--bg-elevated)] border border-transparent focus:border-[var(--accent-cyan)] focus:outline-none text-[var(--text-secondary)]"
+                        />
+                      </td>
+                      <td className="py-1.5 px-2">
+                        <input
+                          type="text"
+                          value={row.notes}
+                          aria-label={`Channel ${row.channel} notes`}
+                          onChange={(e) => updatePatchRow(row.channel, { notes: e.target.value })}
+                          className="w-full px-2 py-1 rounded bg-[var(--bg-elevated)] border border-transparent focus:border-[var(--accent-cyan)] focus:outline-none text-[var(--text-secondary)]"
+                        />
+                      </td>
+                      <td className="no-print py-1.5 px-2 text-center">
+                        <button
+                          type="button"
+                          disabled={progress.patchSheet.length <= 1}
+                          onClick={() => handleDeletePatchRow(row.channel)}
+                          aria-label={`Delete channel ${row.channel} row`}
+                          title="Delete row"
+                          className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--accent-crimson)] hover:bg-[var(--rose-bg)] disabled:opacity-30 transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'ear-lab' && (
+        <section
+          role="tabpanel"
+          id="panel-ear-lab"
+          aria-labelledby="tab-ear-lab"
+          className="space-y-4"
+        >
+          <div className="no-print panel-card rounded-xl px-4 py-3 flex items-center gap-3 text-xs sm:text-sm text-[var(--text-secondary)]">
+            <span className="w-8 h-8 rounded-lg badge-cyan flex items-center justify-center shrink-0">
+              <Headphones className="w-4 h-4" />
+            </span>
+            <p className="leading-relaxed">
+              <strong className="text-[var(--text-primary)] font-semibold">
+                Headphones recommended:
+              </strong>{' '}
+              Explore 5 interactive listening modes — Compare A/B, Audition Lab, EQ/Feedback Quiz,
+              Symptom Matcher, and Fix-It challenges.
+            </p>
+          </div>
+          <AudioEarLab />
+        </section>
+      )}
+
+      {activeTab === 'mentor-huddles' && (
+        <section
+          role="tabpanel"
+          id="panel-mentor-huddles"
+          aria-labelledby="tab-mentor-huddles"
+          className="space-y-4"
+        >
+          <div className="no-print panel-card rounded-xl p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  Printable 15-Minute Mentor Huddle Cards
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Run a focused hands-on coaching drill at the SQ-5 before soundcheck or midweek
+                  rehearsal. Print a single card or the full pack for your booth binder.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <span className="text-xs font-mono text-[var(--text-muted)]">
+                  Showing{' '}
+                  <strong className="text-[var(--text-primary)] font-semibold">
+                    {filteredHuddles.length}
+                  </strong>{' '}
+                  of {MENTOR_HUDDLE_CARDS.length} cards
+                </span>
+                <button
+                  type="button"
+                  onClick={handlePrintAllHuddles}
+                  disabled={filteredHuddles.length === 0}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--accent-cyan)] text-slate-950 hover:brightness-110 disabled:opacity-40"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Print Full Pack
+                </button>
+              </div>
+            </div>
+
+            <div
+              className="flex flex-wrap gap-1.5 pt-1 border-t border-[var(--border-subtle)]"
+              role="group"
+              aria-label="Filter huddle cards by audience"
+            >
+              {HUDDLE_AUDIENCES.map((aud) => {
+                const active = huddleAudience === aud;
+                return (
+                  <button
+                    key={aud}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setHuddleAudience(aud)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                      active
+                        ? aud === 'New Volunteer'
+                          ? 'badge-emerald'
+                          : aud === 'Transitioning Tech'
+                            ? 'badge-violet'
+                            : aud === 'Team Tabletop'
+                              ? 'badge-amber'
+                              : 'badge-cyan'
+                        : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {aud}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {filteredHuddles.length > 0 ? (
+            <div className="space-y-4">
+              {filteredHuddles.map((card) => {
+                const hiddenInSinglePrint =
+                  printingHuddleId !== null && printingHuddleId !== card.id;
+                return (
+                  <article
+                    key={card.id}
+                    className={`panel-card print-clean rounded-xl p-4 sm:p-6 space-y-4 ${
+                      hiddenInSinglePrint ? 'no-print' : ''
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono">
+                          <span
+                            className={`px-2 py-0.5 rounded font-bold uppercase ${
+                              card.audience === 'New Volunteer'
+                                ? 'badge-emerald'
+                                : card.audience === 'Team Tabletop'
+                                  ? 'badge-amber'
+                                  : 'badge-violet'
+                            }`}
+                          >
+                            {card.audience}
+                          </span>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-bold badge-cyan">
+                            <Clock className="w-3 h-3" />
+                            {card.durationMinutes} min
+                          </span>
+                        </div>
+                        <h3 className="text-lg font-bold text-[var(--text-primary)] leading-snug">
+                          {card.title}
+                        </h3>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handlePrintSingleHuddle(card.id)}
+                        className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated text-[var(--text-primary)] hover:border-[var(--accent-cyan)] shrink-0"
+                      >
+                        <Printer className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+                        Print Huddle Card
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                      <div className="lg:col-span-2 rounded-lg callout-cyan p-3.5 flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
+                        <Target className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div>
+                          <div className="text-[10px] font-mono font-bold uppercase tracking-wider mb-0.5">
+                            Huddle Goal
+                          </div>
+                          <p className="text-[var(--text-primary)]">{card.goal}</p>
+                        </div>
+                      </div>
+
+                      <div className="console-elevated rounded-lg p-3.5 space-y-2 text-xs">
+                        <div className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                          <Wrench className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
+                          Gear Needed
+                        </div>
+                        <ul className="space-y-1 text-[var(--text-secondary)]">
+                          {card.gearNeeded.map((gear) => (
+                            <li key={gear} className="flex items-start gap-2">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-amber)] mt-1.5 shrink-0" />
+                              <span>{gear}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
+                      <table className="w-full text-left border-collapse text-xs min-w-[600px]">
+                        <thead>
+                          <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
+                            <th className="py-2.5 px-3 w-28 whitespace-nowrap">Minute</th>
+                            <th className="py-2.5 px-3">What to Do &amp; Say</th>
+                            <th className="py-2.5 px-3 w-64">Pass Check</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--border-subtle)]">
+                          {card.steps.map((step, sIdx) => (
+                            <tr
+                              key={`${card.id}-step-${sIdx}`}
+                              className="hover:bg-[var(--bg-elevated)]/40"
+                            >
+                              <td className="py-2.5 px-3 font-mono font-bold text-[var(--accent-cyan)] align-top whitespace-nowrap">
+                                {step.minute}
+                              </td>
+                              <td className="py-2.5 px-3 text-[var(--text-primary)] leading-relaxed align-top">
+                                {step.prompt}
+                              </td>
+                              <td className="py-2.5 px-3 text-[var(--emerald-text)] leading-relaxed align-top">
+                                {step.check}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="rounded-lg callout-emerald px-3.5 py-3 flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
+                      <MessageSquare className="w-4 h-4 shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--emerald-text)] mr-2">
+                          Closing Debrief:
+                        </span>
+                        <span className="text-[var(--text-primary)]">{card.debriefQuestion}</span>
+                      </div>
+                    </div>
+
+                    <div className="hidden print-only pt-3 border-t border-[var(--border-subtle)]">
+                      <div className="grid grid-cols-3 gap-6 text-[10px] font-mono uppercase text-[var(--text-muted)] pt-3">
+                        <div className="border-t border-[var(--border-subtle)] pt-1">Mentor</div>
+                        <div className="border-t border-[var(--border-subtle)] pt-1">Trainee</div>
+                        <div className="border-t border-[var(--border-subtle)] pt-1">Date</div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="panel-card rounded-xl p-8 text-center space-y-2.5">
+              <p className="text-sm text-[var(--text-secondary)]">
+                No mentor huddle cards match this audience filter.
+              </p>
+              <button
+                type="button"
+                onClick={() => setHuddleAudience('All')}
+                className="text-xs font-semibold text-[var(--accent-cyan)] hover:underline"
+              >
+                Show all huddle cards
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

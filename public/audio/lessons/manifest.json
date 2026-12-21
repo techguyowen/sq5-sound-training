@@ -1,0 +1,744 @@
+{
+  "voice": "gemini-3.8-tts/Charon",
+  "voiceLabel": "Charon (Gemini 3.8 TTS)",
+  "bitrate": "40k",
+  "sampleRate": 24000,
+  "lessons": {
+    "sq5-zero-welcome": {
+      "file": "audio/lessons/sq5-zero-welcome.mp3",
+      "durationSec": 449.36,
+      "bytes": 2247356,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: How a Digital Mixer Works (The \"iPad Apps\" Model)",
+          "shortLabel": "How a Digital Mixer Works (The \"iPad Apps\" Model)",
+          "startSec": 57.84
+        },
+        {
+          "label": "Section 2: Quick Walkaround: Front Surface vs. Back & Top Panels",
+          "shortLabel": "Quick Walkaround: Front Surface vs. Back & Top Panels",
+          "startSec": 159.1
+        },
+        {
+          "label": "Section 3: Safe Power Rule: \"Amps Last On, Amps First Off\"",
+          "shortLabel": "Safe Power Rule: \"Amps Last On, Amps First Off\"",
+          "startSec": 206.29
+        },
+        {
+          "label": "Section 4: Getting Your First Speaking Mic Live in 4 Calm Steps",
+          "shortLabel": "Getting Your First Speaking Mic Live in 4 Calm Steps",
+          "startSec": 346.57
+        }
+      ]
+    },
+    "sq5-zero-channel-strip": {
+      "file": "audio/lessons/sq5-zero-channel-strip.mp3",
+      "durationSec": 433.41,
+      "bytes": 2167556,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: The Color LCD Scribble Strip (Reading at a Glance)",
+          "shortLabel": "The Color LCD Scribble Strip (Reading at a Glance)",
+          "startSec": 65.35
+        },
+        {
+          "label": "Section 2: Red Mute vs. Green Sel (The #1 Beginner Slip)",
+          "shortLabel": "Red Mute vs. Green Sel (The #1 Beginner Slip)",
+          "startSec": 144.42
+        },
+        {
+          "label": "Section 3: Amber PAFL (Private Headphone Solo)",
+          "shortLabel": "Amber PAFL (Private Headphone Solo)",
+          "startSec": 225.26
+        },
+        {
+          "label": "Section 4: Chromatic Meter LED, Peak LED & The 0 (Unity) Line",
+          "shortLabel": "Chromatic Meter LED, Peak LED & The 0 (Unity) Line",
+          "startSec": 328.41
+        }
+      ]
+    },
+    "sq5-zero-layers-mixes": {
+      "file": "audio/lessons/sq5-zero-layers-mixes.mp3",
+      "durationSec": 349.13,
+      "bytes": 1746236,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Mystery #1: The 6 Layer Buttons (A\u2013F)",
+          "shortLabel": "Mystery #1: The 6 Layer Buttons (A\u2013F)",
+          "startSec": 58.7
+        },
+        {
+          "label": "Section 2: Mystery #2: Mix Select Colors (LR vs. Aux, Group & FX)",
+          "shortLabel": "Mystery #2: Mix Select Colors (LR vs. Aux, Group & FX)",
+          "startSec": 147.36
+        },
+        {
+          "label": "Section 3: Quick Reference: What Do My Faders Move Right Now?",
+          "shortLabel": "Quick Reference: What Do My Faders Move Right Now?",
+          "startSec": 248.55
+        },
+        {
+          "label": "Section 4: Memorize the 3-Second \"I'm Lost!\" Panic Reset",
+          "shortLabel": "Memorize the 3-Second \"I'm Lost!\" Panic Reset",
+          "startSec": 278.92
+        }
+      ]
+    },
+    "sq5-zero-screen-tone": {
+      "file": "audio/lessons/sq5-zero-screen-tone.mp3",
+      "durationSec": 362.18,
+      "bytes": 1811396,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Screen Keys & The Silver \"Touch & Turn\" Knob",
+          "shortLabel": "Screen Keys & The Silver \"Touch & Turn\" Knob",
+          "startSec": 60.48
+        },
+        {
+          "label": "Section 2: Control #1: Preamp Gain vs. Fader (Under-Sink Valve & Faucet Handle)",
+          "shortLabel": "Control #1: Preamp Gain vs. Fader (Under-Sink Valve & Faucet Handle)",
+          "startSec": 125.1
+        },
+        {
+          "label": "Section 3: Control #2: HPF (The One-Button Rumble & Pop Cleaner)",
+          "shortLabel": "Control #2: HPF (The One-Button Rumble & Pop Cleaner)",
+          "startSec": 236.54
+        },
+        {
+          "label": "Section 4: Control #3: Simple 4-Band PEQ (No Math Required)",
+          "shortLabel": "Control #3: Simple 4-Band PEQ (No Math Required)",
+          "startSec": 305.63
+        }
+      ]
+    },
+    "sq5-surface-layers": {
+      "file": "audio/lessons/sq5-surface-layers.mp3",
+      "durationSec": 354.32,
+      "bytes": 1772156,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: The 16+1 Surface & Canonical 12-Channel Rig",
+          "shortLabel": "The 16+1 Surface & Canonical 12-Channel Rig",
+          "startSec": 20.1
+        },
+        {
+          "label": "Section 2: Church Scribble-Strip Colors & Naming",
+          "shortLabel": "Church Scribble-Strip Colors & Naming",
+          "startSec": 108.36
+        },
+        {
+          "label": "Section 3: Upper-Left vs. Upper-Right Knob Banks",
+          "shortLabel": "Upper-Left vs. Upper-Right Knob Banks",
+          "startSec": 174.19
+        },
+        {
+          "label": "Section 4: Far-Left Modifier Strip Shortcuts",
+          "shortLabel": "Far-Left Modifier Strip Shortcuts",
+          "startSec": 263.63
+        }
+      ]
+    },
+    "sq5-io-slink": {
+      "file": "audio/lessons/sq5-io-slink.mp3",
+      "durationSec": 331.16,
+      "bytes": 1656356,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Decoupled 1\u00d71 I/O Patching & Local Output Count",
+          "shortLabel": "Decoupled 1\u00d71 I/O Patching & Local Output Count",
+          "startSec": 20.45
+        },
+        {
+          "label": "Section 2: SLink 128\u00d7128 Protocols & Cabling Ceilings",
+          "shortLabel": "SLink 128\u00d7128 Protocols & Cabling Ceilings",
+          "startSec": 104.74
+        },
+        {
+          "label": "Section 3: Tie Lines, Socket Control & Tie Line Only Preamps",
+          "shortLabel": "Tie Lines, Socket Control & Tie Line Only Preamps",
+          "startSec": 163.47
+        },
+        {
+          "label": "Section 4: Double-Patching a Mic (FOH vs. Broadcast Split)",
+          "shortLabel": "Double-Patching a Mic (FOH vs. Broadcast Split)",
+          "startSec": 270.56
+        }
+      ]
+    },
+    "sq5-mixes-dcas": {
+      "file": "audio/lessons/sq5-mixes-dcas.mp3",
+      "durationSec": 282.92,
+      "bytes": 1415156,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Audio Groups vs. DCAs: Summing vs. Remote Control",
+          "shortLabel": "Audio Groups vs. DCAs: Summing vs. Remote Control",
+          "startSec": 18.83
+        },
+        {
+          "label": "Section 2: Canonical 5-DCA Sunday Layout (Matches SQ-5 Simulator)",
+          "shortLabel": "Canonical 5-DCA Sunday Layout (Matches SQ-5 Simulator)",
+          "startSec": 64.69
+        },
+        {
+          "label": "Section 3: Mute Groups 1\u20134 & Short vs. Long Red Flash",
+          "shortLabel": "Mute Groups 1\u20134 & Short vs. Long Red Flash",
+          "startSec": 111.71
+        },
+        {
+          "label": "Section 4: Programming All 8 SoftKeys (Setup > Surface > Soft Controls)",
+          "shortLabel": "Programming All 8 SoftKeys (Setup > Surface > Soft Controls)",
+          "startSec": 199.92
+        }
+      ]
+    },
+    "sq5-iems-personal": {
+      "file": "audio/lessons/sq5-iems-personal.mp3",
+      "durationSec": 306.91,
+      "bytes": 1535036,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Stereo vs. Mono IEM Auxes & Tap Points",
+          "shortLabel": "Stereo vs. Mono IEM Auxes & Tap Points",
+          "startSec": 20.36
+        },
+        {
+          "label": "Section 2: Sends-on-Faders Workflow (Blue Aux \u2192 Mix \u2192 White/Cyan LR)",
+          "shortLabel": "Sends-on-Faders Workflow (Blue Aux \u2192 Mix \u2192 White/Cyan LR)",
+          "startSec": 76.11
+        },
+        {
+          "label": "Section 3: SQ4You + SQ-MixPad: 8 TOTAL Combined App Limit",
+          "shortLabel": "SQ4You + SQ-MixPad: 8 TOTAL Combined App Limit",
+          "startSec": 144.05
+        },
+        {
+          "label": "Section 4: ME-1 / ME-500 Integration & DX168 Topology Warning",
+          "shortLabel": "ME-1 / ME-500 Integration & DX168 Topology Warning",
+          "startSec": 234.56
+        }
+      ]
+    },
+    "sq5-fx-scenes-safes": {
+      "file": "audio/lessons/sq5-fx-scenes-safes.mp3",
+      "durationSec": 334.37,
+      "bytes": 1672436,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: RackExtra FX Architecture: 4 Sends, 8 Engines & 8 Returns",
+          "shortLabel": "RackExtra FX Architecture: 4 Sends, 8 Engines & 8 Returns",
+          "startSec": 21.12
+        },
+        {
+          "label": "Section 2: Building a 4-Scene Sunday Sequence",
+          "shortLabel": "Building a 4-Scene Sunday Sequence",
+          "startSec": 135.91
+        },
+        {
+          "label": "Section 3: SQ-5's 3 Separate Scene Protection Tiers (Not \"Global Safes\"!)",
+          "shortLabel": "SQ-5's 3 Separate Scene Protection Tiers (Not \"Global Safes\"!)",
+          "startSec": 208.36
+        },
+        {
+          "label": "Section 4: Testing Scene Transitions Before Doors Open",
+          "shortLabel": "Testing Scene Transitions Before Doors Open",
+          "startSec": 277.84
+        }
+      ]
+    },
+    "sq5-commissioning": {
+      "file": "audio/lessons/sq5-commissioning.mp3",
+      "durationSec": 317.62,
+      "bytes": 1588676,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Firmware Update & Clean Base Show (No Internal RTC!)",
+          "shortLabel": "Firmware Update & Clean Base Show (No Internal RTC!)",
+          "startSec": 21.91
+        },
+        {
+          "label": "Section 2: Dedicated 5GHz Production Network (Static IP)",
+          "shortLabel": "Dedicated 5GHz Production Network (Static IP)",
+          "startSec": 194.44
+        },
+        {
+          "label": "Section 3: Architecting the 12 Stereo Flexi-Mixes (Bus Config)",
+          "shortLabel": "Architecting the 12 Stereo Flexi-Mixes (Bus Config)",
+          "startSec": 225.71
+        },
+        {
+          "label": "Section 4: Clocking, Matrices & PAFL Defaults",
+          "shortLabel": "Clocking, Matrices & PAFL Defaults",
+          "startSec": 250.97
+        }
+      ]
+    },
+    "sq5-x32-transition": {
+      "file": "audio/lessons/sq5-x32-transition.mp3",
+      "durationSec": 374.33,
+      "bytes": 1872236,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Coming from Behringer X32 / M32 (AES50 & User Routing \u2192 SLink & 1\u00d71)",
+          "shortLabel": "Coming from Behringer X32 / M32 (AES50 & User Routing \u2192 SLink & 1\u00d71)",
+          "startSec": 20.76
+        },
+        {
+          "label": "Section 2: Coming from Allen & Heath Qu (Fixed Layers & dSNAKE \u2192 Custom 96 kHz)",
+          "shortLabel": "Coming from Allen & Heath Qu (Fixed Layers & dSNAKE \u2192 Custom 96 kHz)",
+          "startSec": 139.73
+        },
+        {
+          "label": "Section 3: Coming from Yamaha TF / QL / CL (Custom Faders, Dante & Direct Outs)",
+          "shortLabel": "Coming from Yamaha TF / QL / CL (Custom Faders, Dante & Direct Outs)",
+          "startSec": 200.96
+        },
+        {
+          "label": "Section 4: Coming from Analog Consoles (Aux Knobs, Inserts & VU Meters \u2192 Digital)",
+          "shortLabel": "Coming from Analog Consoles (Aux Knobs, Inserts & VU Meters \u2192 Digital)",
+          "startSec": 275.23
+        }
+      ]
+    },
+    "sq5-signal-flow": {
+      "file": "audio/lessons/sq5-signal-flow.mp3",
+      "durationSec": 459.26,
+      "bytes": 2296796,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Inside the 96kHz XCVI FPGA Core (<0.7ms Latency)",
+          "shortLabel": "Inside the 96kHz XCVI FPGA Core (<0.7ms Latency)",
+          "startSec": 18.81
+        },
+        {
+          "label": "Section 2: Exact Channel Strip Processing Order",
+          "shortLabel": "Exact Channel Strip Processing Order",
+          "startSec": 104.78
+        },
+        {
+          "label": "Section 3: Official Aux Send & Global Direct Out Tap Points",
+          "shortLabel": "Official Aux Send & Global Direct Out Tap Points",
+          "startSec": 251.78
+        },
+        {
+          "label": "Section 4: Bus & Matrix Routing Rules (Stop Double-Bussing)",
+          "shortLabel": "Bus & Matrix Routing Rules (Stop Double-Bussing)",
+          "startSec": 343.8
+        }
+      ]
+    },
+    "sq5-livestream-matrix": {
+      "file": "audio/lessons/sq5-livestream-matrix.mp3",
+      "durationSec": 367.49,
+      "bytes": 1838036,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Why Sending Main LR Straight to OBS Fails",
+          "shortLabel": "Why Sending Main LR Straight to OBS Fails",
+          "startSec": 19.02
+        },
+        {
+          "label": "Section 2: Building the Post-Fader Broadcast Aux + Room Mics",
+          "shortLabel": "Building the Post-Fader Broadcast Aux + Room Mics",
+          "startSec": 67.77
+        },
+        {
+          "label": "Section 3: Broadcast Compression & The Critical SQ-5 Threshold Scale!",
+          "shortLabel": "Broadcast Compression & The Critical SQ-5 Threshold Scale!",
+          "startSec": 158.35
+        },
+        {
+          "label": "Section 4: Hitting -14 LUFS & Patching Cleanly to OBS",
+          "shortLabel": "Hitting -14 LUFS & Patching Cleanly to OBS",
+          "startSec": 278.83
+        }
+      ]
+    },
+    "sq5-amm-speaking": {
+      "file": "audio/lessons/sq5-amm-speaking.mp3",
+      "durationSec": 267.63,
+      "bytes": 1338716,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: D-Classic Gain-Sharing: 2\u00d724-ch OR 1\u00d748-ch Mode",
+          "shortLabel": "D-Classic Gain-Sharing: 2\u00d724-ch OR 1\u00d748-ch Mode",
+          "startSec": 19.99
+        },
+        {
+          "label": "Section 2: Exact Setup Paths (Utility > AMM > Setup & Input Assign)",
+          "shortLabel": "Exact Setup Paths (Utility > AMM > Setup & Input Assign)",
+          "startSec": 82.68
+        },
+        {
+          "label": "Section 3: Priority Weighting for Moderators & Pastors",
+          "shortLabel": "Priority Weighting for Moderators & Pastors",
+          "startSec": 188.64
+        },
+        {
+          "label": "Section 4: Golden Rule: Never Put Music, Singing, or Borrowed Solo Mics in AMM",
+          "shortLabel": "Golden Rule: Never Put Music, Singing, or Borrowed Solo Mics in AMM",
+          "startSec": 228.6
+        }
+      ]
+    },
+    "sq5-usb-virtual-soundcheck": {
+      "file": "audio/lessons/sq5-usb-virtual-soundcheck.mp3",
+      "durationSec": 332.32,
+      "bytes": 1662116,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: SQ-Drive (Top USB-A): 16 Tracks @ 96kHz / 32 Tracks @ 48kHz",
+          "shortLabel": "SQ-Drive (Top USB-A): 16 Tracks @ 96kHz / 32 Tracks @ 48kHz",
+          "startSec": 23.05
+        },
+        {
+          "label": "Section 2: 32\u00d732 Rear USB-B Interface (96kHz or 48kHz)",
+          "shortLabel": "32\u00d732 Rear USB-B Interface (96kHz or 48kHz)",
+          "startSec": 133.19
+        },
+        {
+          "label": "Section 3: Two-Tap Virtual Soundcheck with I/O Patch Libraries",
+          "shortLabel": "Two-Tap Virtual Soundcheck with I/O Patch Libraries",
+          "startSec": 196.88
+        },
+        {
+          "label": "Section 4: Pre-Service Sanity Check (Digital Trim vs. Analog Gain/+48V)",
+          "shortLabel": "Pre-Service Sanity Check (Digital Trim vs. Analog Gain/+48V)",
+          "startSec": 276.27
+        }
+      ]
+    },
+    "sq5-speed-ganging-library": {
+      "file": "audio/lessons/sq5-speed-ganging-library.mp3",
+      "durationSec": 299.72,
+      "bytes": 1499156,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Physical Copy, Paste, Reset & Assign Modifier Combos",
+          "shortLabel": "Physical Copy, Paste, Reset & Assign Modifier Combos",
+          "startSec": 20.45
+        },
+        {
+          "label": "Section 2: DCA Spill, GEQ Fader Flip & No Soft Rotaries on SQ-5",
+          "shortLabel": "DCA Spill, GEQ Fader Flip & No Soft Rotaries on SQ-5",
+          "startSec": 71.5
+        },
+        {
+          "label": "Section 3: Input Stereo vs. Ganging (Know Which Tool Fits)",
+          "shortLabel": "Input Stereo vs. Ganging (Know Which Tool Fits)",
+          "startSec": 174.34
+        },
+        {
+          "label": "Section 4: Channel / Block Library Presets & USB Show Migration",
+          "shortLabel": "Channel / Block Library Presets & USB Show Migration",
+          "startSec": 216.91
+        }
+      ]
+    },
+    "sq5-deep-fx-expansion": {
+      "file": "audio/lessons/sq5-deep-fx-expansion.mp3",
+      "durationSec": 312.48,
+      "bytes": 1562876,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Stock vs. Free-Registration vs. Paid DEEP & FX Add-Ons",
+          "shortLabel": "Stock vs. Free-Registration vs. Paid DEEP & FX Add-Ons",
+          "startSec": 23.95
+        },
+        {
+          "label": "Section 2: Budgeting All 8 Stereo FX Racks (Mix \u2192 Return vs. Insert)",
+          "shortLabel": "Budgeting All 8 Stereo FX Racks (Mix \u2192 Return vs. Insert)",
+          "startSec": 77.41
+        },
+        {
+          "label": "Section 3: I/O Port Cards (128\u00d7128 SLink vs. 64\u00d764), DX Hub & Dual-SQ",
+          "shortLabel": "I/O Port Cards (128\u00d7128 SLink vs. 64\u00d764), DX Hub & Dual-SQ",
+          "startSec": 125.75
+        },
+        {
+          "label": "Section 4: Bitfocus Companion, ProPresenter, MIDI TCP/IP & Security",
+          "shortLabel": "Bitfocus Companion, ProPresenter, MIDI TCP/IP & Security",
+          "startSec": 206.72
+        }
+      ]
+    },
+    "fund-zero-sound-flow": {
+      "file": "audio/lessons/fund-zero-sound-flow.mp3",
+      "durationSec": 502.13,
+      "bytes": 2511236,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: The 5-Link Audio Chain (Every Sound System on Earth)",
+          "shortLabel": "The 5-Link Audio Chain (Every Sound System on Earth)",
+          "startSec": 54.89
+        },
+        {
+          "label": "Section 2: Three Different Mixes Happening at Once (Room vs. Musicians vs. Livestream)",
+          "shortLabel": "Three Different Mixes Happening at Once (Room vs. Musicians vs. Livestream)",
+          "startSec": 159.94
+        },
+        {
+          "label": "Section 3: Clarity Beats Loudness Every Single Sunday",
+          "shortLabel": "Clarity Beats Loudness Every Single Sunday",
+          "startSec": 304.3
+        },
+        {
+          "label": "Section 4: Booth Etiquette & The Volunteer Mindset",
+          "shortLabel": "Booth Etiquette & The Volunteer Mindset",
+          "startSec": 409.05
+        }
+      ]
+    },
+    "fund-zero-cables-inputs": {
+      "file": "audio/lessons/fund-zero-cables-inputs.mp3",
+      "durationSec": 492.11,
+      "bytes": 2461076,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Meet the Big Three Church Cables (XLR, 1/4-Inch TS, 1/4-Inch TRS)",
+          "shortLabel": "Meet the Big Three Church Cables (XLR, 1/4-Inch TS, 1/4-Inch TRS)",
+          "startSec": 49.95
+        },
+        {
+          "label": "Section 2: Why Long Guitar Cables Buzz (Balanced vs. Unbalanced in Plain English)",
+          "shortLabel": "Why Long Guitar Cables Buzz (Balanced vs. Unbalanced in Plain English)",
+          "startSec": 128.68
+        },
+        {
+          "label": "Section 3: What Is a DI Box & When Do You Need One?",
+          "shortLabel": "What Is a DI Box & When Do You Need One?",
+          "startSec": 232.92
+        },
+        {
+          "label": "Section 4: Safe Plugging, Unplugging & Cable Care Rules",
+          "shortLabel": "Safe Plugging, Unplugging & Cable Care Rules",
+          "startSec": 373.64
+        }
+      ]
+    },
+    "fund-zero-feel-sound": {
+      "file": "audio/lessons/fund-zero-feel-sound.mp3",
+      "durationSec": 400.92,
+      "bytes": 2005076,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Three Everyday Words: Volume, Pitch & Tone",
+          "shortLabel": "Three Everyday Words: Volume, Pitch & Tone",
+          "startSec": 50.06
+        },
+        {
+          "label": "Section 2: Translate Complaints Straight to Your Ears (No Math Required)",
+          "shortLabel": "Translate Complaints Straight to Your Ears (No Math Required)",
+          "startSec": 146.25
+        },
+        {
+          "label": "Section 3: What Does \"Dynamics & Compression\" Actually Sound Like?",
+          "shortLabel": "What Does \"Dynamics & Compression\" Actually Sound Like?",
+          "startSec": 188.37
+        },
+        {
+          "label": "Section 4: How to Use the Interactive Web Audio Ear Lab Below",
+          "shortLabel": "How to Use the Interactive Web Audio Ear Lab Below",
+          "startSec": 283.31
+        }
+      ]
+    },
+    "fund-zero-sermon-media": {
+      "file": "audio/lessons/fund-zero-sermon-media.mp3",
+      "durationSec": 371.38,
+      "bytes": 1857476,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Mic Placement First: Earsets, Lavaliers & Handhelds",
+          "shortLabel": "Mic Placement First: Earsets, Lavaliers & Handhelds",
+          "startSec": 52.08
+        },
+        {
+          "label": "Section 2: Muting Discipline & Smooth Speaking-to-Media Transitions",
+          "shortLabel": "Muting Discipline & Smooth Speaking-to-Media Transitions",
+          "startSec": 102.39
+        },
+        {
+          "label": "Section 3: Polite Stage Scripts That Actually Work",
+          "shortLabel": "Polite Stage Scripts That Actually Work",
+          "startSec": 228.5
+        },
+        {
+          "label": "Section 4: When to Handle It Yourself vs. Call the Tech Lead",
+          "shortLabel": "When to Handle It Yourself vs. Call the Tech Lead",
+          "startSec": 259.9
+        }
+      ]
+    },
+    "fund-db-metering": {
+      "file": "audio/lessons/fund-db-metering.mp3",
+      "durationSec": 439.23,
+      "bytes": 2196716,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Three Decibel Scales Every Sound Tech Must Separate",
+          "shortLabel": "Three Decibel Scales Every Sound Tech Must Separate",
+          "startSec": 16.15
+        },
+        {
+          "label": "Section 2: The Core Logarithmic dB Rules (Mental Math for FOH)",
+          "shortLabel": "The Core Logarithmic dB Rules (Mental Math for FOH)",
+          "startSec": 133.01
+        },
+        {
+          "label": "Section 3: Noise Floor, Headroom & Dynamic Range",
+          "shortLabel": "Noise Floor, Headroom & Dynamic Range",
+          "startSec": 226.49
+        },
+        {
+          "label": "Section 4: Sanctuary SPL Measurement: dBA vs. dBC & Safe Targets",
+          "shortLabel": "Sanctuary SPL Measurement: dBA vs. dBC & Safe Targets",
+          "startSec": 326.22
+        }
+      ]
+    },
+    "fund-gain-staging": {
+      "file": "audio/lessons/fund-gain-staging.mp3",
+      "durationSec": 488.8,
+      "bytes": 2444516,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: The Step-by-Step PAFL Gain Staging Procedure",
+          "shortLabel": "The Step-by-Step PAFL Gain Staging Procedure",
+          "startSec": 14.83
+        },
+        {
+          "label": "Section 2: Why Gain Controls Everything Downstream (Don\u2019t Mix with Gain!)",
+          "shortLabel": "Why Gain Controls Everything Downstream (Don\u2019t Mix with Gain!)",
+          "startSec": 171.42
+        },
+        {
+          "label": "Section 3: DI Boxes: Impedance Matching, Active vs. Passive, Pads & Ground Lift",
+          "shortLabel": "DI Boxes: Impedance Matching, Active vs. Passive, Pads & Ground Lift",
+          "startSec": 266.22
+        },
+        {
+          "label": "Section 4: +48V Phantom Power Rules & Hardware Protection",
+          "shortLabel": "+48V Phantom Power Rules & Hardware Protection",
+          "startSec": 350.7
+        }
+      ]
+    }
+  }
+}
