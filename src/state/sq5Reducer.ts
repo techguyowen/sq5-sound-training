@@ -89,9 +89,18 @@ function makeChannel(
     hpfSlopeDb: 12,
     gateOn: false,
     gateThresholdDb: -50,
+    gateDepthDb: 24,
+    gateAttackMs: 1,
+    gateHoldMs: 50,
+    gateReleaseMs: 150,
     compOn: false,
     compThresholdDb: 0,
     compRatio: 3,
+    compMode: 'RMS',
+    compKnee: 'Soft',
+    compAttackMs: 10,
+    compReleaseMs: 120,
+    compMakeupDb: 0,
     peqOn: true,
     peqBands: defaultPeqBands(),
     muted: false,
@@ -510,9 +519,35 @@ export type SQ5Action =
   | { type: 'SET_HPF_SLOPE'; channelId: string; slopeDb: SQ5HpfSlopeDb }
   | { type: 'TOGGLE_GATE'; channelId: string }
   | { type: 'SET_GATE_THRESHOLD'; channelId: string; thresholdDb: number }
+  | {
+      type: 'SET_GATE_PARAMS';
+      channelId: string;
+      patch: Partial<
+        Pick<
+          SQ5Channel,
+          'gateThresholdDb' | 'gateDepthDb' | 'gateAttackMs' | 'gateHoldMs' | 'gateReleaseMs'
+        >
+      >;
+    }
   | { type: 'TOGGLE_COMP'; channelId: string }
   | { type: 'SET_COMP_THRESHOLD'; channelId: string; thresholdDb: number }
   | { type: 'SET_COMP_RATIO'; channelId: string; ratio: number }
+  | {
+      type: 'SET_COMP_PARAMS';
+      channelId: string;
+      patch: Partial<
+        Pick<
+          SQ5Channel,
+          | 'compThresholdDb'
+          | 'compRatio'
+          | 'compMode'
+          | 'compKnee'
+          | 'compAttackMs'
+          | 'compReleaseMs'
+          | 'compMakeupDb'
+        >
+      >;
+    }
   | { type: 'TOGGLE_PEQ'; channelId: string }
   | {
       type: 'SET_PEQ_BAND';
@@ -1039,6 +1074,31 @@ export function sq5Reducer(state: SQ5ConsoleState, action: SQ5Action): SQ5Consol
         gateThresholdDb: clamp(action.thresholdDb, -90, 0),
       }));
 
+    case 'SET_GATE_PARAMS':
+      return updateChannel(state, action.channelId, (ch) => ({
+        ...ch,
+        gateThresholdDb:
+          action.patch.gateThresholdDb !== undefined
+            ? clamp(action.patch.gateThresholdDb, -90, 0)
+            : ch.gateThresholdDb,
+        gateDepthDb:
+          action.patch.gateDepthDb !== undefined
+            ? clamp(action.patch.gateDepthDb, 0, 60)
+            : ch.gateDepthDb,
+        gateAttackMs:
+          action.patch.gateAttackMs !== undefined
+            ? clamp(action.patch.gateAttackMs, 0.05, 200)
+            : ch.gateAttackMs,
+        gateHoldMs:
+          action.patch.gateHoldMs !== undefined
+            ? clamp(action.patch.gateHoldMs, 1, 2000)
+            : ch.gateHoldMs,
+        gateReleaseMs:
+          action.patch.gateReleaseMs !== undefined
+            ? clamp(action.patch.gateReleaseMs, 10, 4000)
+            : ch.gateReleaseMs,
+      }));
+
     case 'TOGGLE_COMP':
       return updateChannel(state, action.channelId, (ch) => ({
         ...ch,
@@ -1055,6 +1115,33 @@ export function sq5Reducer(state: SQ5ConsoleState, action: SQ5Action): SQ5Consol
       return updateChannel(state, action.channelId, (ch) => ({
         ...ch,
         compRatio: clamp(action.ratio, 1, 20),
+      }));
+
+    case 'SET_COMP_PARAMS':
+      return updateChannel(state, action.channelId, (ch) => ({
+        ...ch,
+        compThresholdDb:
+          action.patch.compThresholdDb !== undefined
+            ? clamp(action.patch.compThresholdDb, -46, 18)
+            : ch.compThresholdDb,
+        compRatio:
+          action.patch.compRatio !== undefined
+            ? clamp(action.patch.compRatio, 1, 20)
+            : ch.compRatio,
+        compMode: action.patch.compMode !== undefined ? action.patch.compMode : ch.compMode,
+        compKnee: action.patch.compKnee !== undefined ? action.patch.compKnee : ch.compKnee,
+        compAttackMs:
+          action.patch.compAttackMs !== undefined
+            ? clamp(action.patch.compAttackMs, 0.3, 300)
+            : ch.compAttackMs,
+        compReleaseMs:
+          action.patch.compReleaseMs !== undefined
+            ? clamp(action.patch.compReleaseMs, 10, 2000)
+            : ch.compReleaseMs,
+        compMakeupDb:
+          action.patch.compMakeupDb !== undefined
+            ? clamp(action.patch.compMakeupDb, 0, 18)
+            : ch.compMakeupDb,
       }));
 
     case 'TOGGLE_PEQ':
@@ -1238,7 +1325,7 @@ function getPreCompLevelDbfs(channel: SQ5Channel, state: SQ5ConsoleState): numbe
   if (rawDb === null) return null;
 
   if (channel.gateOn && rawDb < channel.gateThresholdDb) {
-    return rawDb - 24;
+    return rawDb - (channel.gateDepthDb ?? 24);
   }
 
   return rawDb;
@@ -1275,5 +1362,6 @@ export function getChannelOutputMeterDb(channel: SQ5Channel, state: SQ5ConsoleSt
   if (channel.faderDb <= -60 || dcaDb <= -60) return -60;
 
   const grDb = getChannelCompGrDb(channel, state);
-  return clamp(Math.round((levelDb - grDb + channel.faderDb + dcaDb) * 10) / 10, -60, 0);
+  const makeupDb = channel.compMakeupDb ?? 0;
+  return clamp(Math.round((levelDb - grDb + makeupDb + channel.faderDb + dcaDb) * 10) / 10, -60, 0);
 }

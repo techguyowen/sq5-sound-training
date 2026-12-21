@@ -1,5 +1,5 @@
 import { useEffect, useState, type Dispatch, type KeyboardEvent } from 'react';
-import { AlertTriangle, Lock, Mic, ShieldCheck, Wifi } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Lock, Mic, ShieldCheck, Wifi } from 'lucide-react';
 import {
   getChannelCompGrDb,
   getChannelMeterDb,
@@ -8,9 +8,18 @@ import {
 } from '../../state/sq5Reducer';
 import type {
   MissionStepGuide,
+  PEQBand,
   SQ5Channel,
   SQ5ConsoleState,
 } from '../../types/domain';
+import {
+  CompressorVisualPanel,
+  DelayVisualPanel,
+  DynamicsMiniStrip,
+  GateVisualPanel,
+  PreampVisualPanel,
+  type ProcessingSubView,
+} from './DynamicsVisuals';
 import { PEQCurveSvg } from './PEQCurveSvg';
 import { GuideNextBadge, TourHotspotBadge } from './TourAndMissionBar';
 import {
@@ -20,6 +29,7 @@ import {
   DCA_OPTIONS,
   DIRECT_OUT_TAPS,
   GLOBAL_FILTER_KEYS,
+  HPF_SLOPES,
   MIX_BUTTONS,
   MUTE_GROUP_OPTIONS,
   OUTPUT_BUSES,
@@ -62,6 +72,26 @@ export interface TouchscreenPanelProps {
   onUtilityFocusChange?: (focus: boolean) => void;
 }
 
+const PROCESSING_SUB_VIEWS: readonly {
+  id: ProcessingSubView;
+  label: string;
+  activeClass: string;
+}[] = [
+  { id: 'overview', label: 'Overview', activeClass: 'bg-cyan-500 border-cyan-300 text-slate-950' },
+  { id: 'preamp', label: 'Preamp', activeClass: 'bg-cyan-400 border-cyan-200 text-slate-950' },
+  { id: 'gate', label: 'Gate', activeClass: 'bg-emerald-500 border-emerald-300 text-slate-950' },
+  { id: 'peq', label: 'PEQ / HPF', activeClass: 'bg-sky-500 border-sky-300 text-slate-950' },
+  { id: 'comp', label: 'Comp', activeClass: 'bg-amber-500 border-amber-300 text-slate-950' },
+  { id: 'delay', label: 'Delay', activeClass: 'bg-violet-500 border-violet-300 text-white' },
+];
+
+const HPF_PRESETS: readonly { label: string; on: boolean; hz: number }[] = [
+  { label: 'Off', on: false, hz: 80 },
+  { label: '80 Hz Vox', on: true, hz: 80 },
+  { label: '110 Hz Speech', on: true, hz: 110 },
+  { label: '160 Hz High', on: true, hz: 160 },
+];
+
 export function TouchscreenPanel({
   state,
   dispatch,
@@ -78,6 +108,112 @@ export function TouchscreenPanel({
   onUtilityFocusChange,
 }: TouchscreenPanelProps) {
   const [localUtilityFocus, setLocalUtilityFocus] = useState(false);
+  const [processingView, setProcessingView] = useState<ProcessingSubView>('overview');
+
+  const handlePeqBandChange = (bandLabel: PEQBand['label'], patch: Partial<PEQBand>) => {
+    dispatch({
+      type: 'SET_PEQ_BAND',
+      channelId: selectedCh.id,
+      bandLabel,
+      patch: {
+        freqHz: patch.freqHz,
+        gainDb: patch.gainDb,
+        q: patch.q,
+      },
+    });
+  };
+
+  const renderPeqBandCards = () => (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+      {selectedCh.peqBands.map((band) => (
+        <div
+          key={band.label}
+          className="rounded-lg bg-[#101624] border border-slate-800 p-2 space-y-1.5"
+        >
+          <div className="flex items-center justify-between text-[10px] font-mono">
+            <span className="font-bold" style={{ color: PEQ_COLORS[band.label] }}>
+              {band.label}
+            </span>
+            <span className="text-slate-300">
+              {band.gainDb > 0 ? `+${band.gainDb.toFixed(1)}` : band.gainDb.toFixed(1)} dB
+            </span>
+          </div>
+          <div>
+            <div className="flex justify-between text-[9px] font-mono text-slate-400">
+              <span>Gain</span>
+              <span>-15..+15 dB</span>
+            </div>
+            <input
+              type="range"
+              min={-15}
+              max={15}
+              step={0.5}
+              value={band.gainDb}
+              aria-label={`${selectedCh.name} ${band.label} gain`}
+              aria-valuetext={`${band.gainDb.toFixed(1)} dB`}
+              onChange={(e) =>
+                dispatch({
+                  type: 'SET_PEQ_BAND',
+                  channelId: selectedCh.id,
+                  bandLabel: band.label,
+                  patch: { gainDb: Number(e.target.value) },
+                })
+              }
+              className="w-full h-1 accent-sky-400"
+            />
+          </div>
+          <div>
+            <div className="flex justify-between text-[9px] font-mono text-slate-400">
+              <span>Freq</span>
+              <span className="text-sky-200">{formatFreq(band.freqHz)} Hz</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={1000}
+              step={5}
+              value={freqToLog(band.freqHz, 20, 20000)}
+              aria-label={`${selectedCh.name} ${band.label} frequency`}
+              aria-valuetext={`${band.freqHz} Hz`}
+              onChange={(e) =>
+                dispatch({
+                  type: 'SET_PEQ_BAND',
+                  channelId: selectedCh.id,
+                  bandLabel: band.label,
+                  patch: { freqHz: logToFreq(Number(e.target.value), 20, 20000) },
+                })
+              }
+              className="w-full h-1 accent-cyan-400"
+            />
+          </div>
+          <div>
+            <div className="flex justify-between text-[9px] font-mono text-slate-400">
+              <span>Q</span>
+              <span className="text-emerald-200">{band.q.toFixed(1)}</span>
+            </div>
+            <input
+              type="range"
+              min={0.3}
+              max={10}
+              step={0.1}
+              value={band.q}
+              aria-label={`${selectedCh.name} ${band.label} Q width`}
+              aria-valuetext={`Q ${band.q.toFixed(1)}`}
+              onChange={(e) =>
+                dispatch({
+                  type: 'SET_PEQ_BAND',
+                  channelId: selectedCh.id,
+                  bandLabel: band.label,
+                  patch: { q: Number(e.target.value) },
+                })
+              }
+              className="w-full h-1 accent-emerald-400"
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 
   useEffect(() => {
     setLocalUtilityFocus(false);
@@ -229,289 +365,453 @@ export function TouchscreenPanel({
         {state.activeScreen === 'processing' && (
           <div className="space-y-3">
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-              <div
-                className={`rounded-md bg-[#121a29] border px-2 py-1.5 text-center ${
-                  isSelectedUsb ? 'border-amber-400/60' : 'border-cyan-500/50'
+              <button
+                type="button"
+                aria-pressed={processingView === 'preamp'}
+                onClick={() => setProcessingView('preamp')}
+                title="Open Preamp / USB Digital Trim view"
+                className={`rounded-md px-2 py-1.5 text-center border transition-colors cursor-pointer ${
+                  processingView === 'preamp'
+                    ? isSelectedUsb
+                      ? 'bg-amber-500/25 border-amber-300 text-amber-100'
+                      : 'bg-cyan-500/20 border-cyan-300 text-cyan-100'
+                    : isSelectedUsb
+                      ? 'bg-[#121a29] border-amber-400/60 hover:border-amber-300'
+                      : 'bg-[#121a29] border-cyan-500/50 hover:border-cyan-300'
                 }`}
               >
                 <div
-                  className={`text-[9px] font-mono uppercase ${
+                  className={`text-[9px] font-mono uppercase inline-flex items-center justify-center gap-0.5 ${
                     isSelectedUsb ? 'text-amber-300' : 'text-cyan-400'
                   }`}
                 >
                   {isSelectedUsb ? 'USB Trim' : 'Preamp'}
+                  <ArrowUpRight className="w-2.5 h-2.5 opacity-75" />
                 </div>
                 <div className="text-[11px] font-mono font-bold text-white">
                   {selectedCh.gainDb > 0 ? `+${selectedCh.gainDb}` : selectedCh.gainDb} dB
                   {!isSelectedUsb && selectedCh.pad20db ? ' · -20' : ''}
                 </div>
-              </div>
-              <button
-                type="button"
-                aria-pressed={selectedCh.hpfOn}
-                onClick={() => dispatch({ type: 'TOGGLE_HPF', channelId: selectedCh.id })}
-                className={`rounded-md px-2 py-1.5 text-center border transition-colors cursor-pointer ${
+              </button>
+
+              <div
+                className={`relative rounded-md border transition-colors flex items-stretch overflow-hidden ${
                   selectedCh.hpfOn
                     ? 'bg-amber-500/20 border-amber-400 text-amber-200'
                     : 'bg-[#121a29] border-slate-800 text-slate-400'
-                }`}
+                } ${processingView === 'peq' ? 'ring-1 ring-amber-300/60' : ''}`}
               >
-                <div className="text-[9px] font-mono uppercase">HPF</div>
-                <div className="text-[11px] font-mono font-bold">
-                  {selectedCh.hpfOn ? `${formatFreq(selectedCh.hpfHz)} · ${selectedCh.hpfSlopeDb}dB` : 'OFF'}
-                </div>
-              </button>
-              <button
-                type="button"
-                aria-pressed={selectedCh.gateOn}
-                onClick={() => dispatch({ type: 'TOGGLE_GATE', channelId: selectedCh.id })}
-                className={`rounded-md px-2 py-1.5 text-center border transition-colors cursor-pointer ${
+                <button
+                  type="button"
+                  aria-pressed={selectedCh.hpfOn}
+                  onClick={() => dispatch({ type: 'TOGGLE_HPF', channelId: selectedCh.id })}
+                  className="flex-1 min-w-0 px-1.5 py-1.5 text-center cursor-pointer"
+                >
+                  <div className="text-[9px] font-mono uppercase">HPF</div>
+                  <div className="text-[10px] font-mono font-bold whitespace-nowrap">
+                    {selectedCh.hpfOn ? `${formatFreq(selectedCh.hpfHz)}/${selectedCh.hpfSlopeDb}` : 'OFF'}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Open HPF and PEQ graph view"
+                  title="Open HPF / PEQ view"
+                  onClick={() => setProcessingView('peq')}
+                  className="px-1 flex items-center border-l border-white/10 hover:bg-white/10 cursor-pointer"
+                >
+                  <ArrowUpRight className="w-2.5 h-2.5" />
+                </button>
+              </div>
+
+              <div
+                className={`relative rounded-md border transition-colors flex items-stretch overflow-hidden ${
                   selectedCh.gateOn
                     ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
                     : 'bg-[#121a29] border-slate-800 text-slate-400'
-                }`}
+                } ${processingView === 'gate' ? 'ring-1 ring-emerald-300/60' : ''}`}
               >
-                <div className="text-[9px] font-mono uppercase">Gate</div>
-                <div className="text-[11px] font-mono font-bold">
-                  {selectedCh.gateOn
-                    ? `${selectedCh.gateThresholdDb + 18 > 0 ? '+' : ''}${selectedCh.gateThresholdDb + 18}dB`
-                    : 'OUT'}
-                </div>
-              </button>
-              <button
-                type="button"
-                aria-pressed={selectedCh.peqOn}
-                onClick={() => dispatch({ type: 'TOGGLE_PEQ', channelId: selectedCh.id })}
-                className={`rounded-md px-2 py-1.5 text-center border transition-colors cursor-pointer ${
+                <button
+                  type="button"
+                  aria-pressed={selectedCh.gateOn}
+                  onClick={() => dispatch({ type: 'TOGGLE_GATE', channelId: selectedCh.id })}
+                  className="flex-1 min-w-0 px-1.5 py-1.5 text-center cursor-pointer"
+                >
+                  <div className="text-[9px] font-mono uppercase">Gate</div>
+                  <div className="text-[11px] font-mono font-bold">
+                    {selectedCh.gateOn
+                      ? `${selectedCh.gateThresholdDb + 18 > 0 ? '+' : ''}${selectedCh.gateThresholdDb + 18}dB`
+                      : 'OUT'}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Open Gate transfer curve view"
+                  title="Open Gate curve"
+                  onClick={() => setProcessingView('gate')}
+                  className="px-1 flex items-center border-l border-white/10 hover:bg-white/10 cursor-pointer"
+                >
+                  <ArrowUpRight className="w-2.5 h-2.5" />
+                </button>
+              </div>
+
+              <div
+                className={`relative rounded-md border transition-colors flex items-stretch overflow-hidden ${
                   selectedCh.peqOn
                     ? 'bg-sky-500/20 border-sky-400 text-sky-200'
                     : 'bg-[#121a29] border-slate-800 text-slate-400'
-                }`}
+                } ${processingView === 'peq' ? 'ring-1 ring-sky-300/60' : ''}`}
               >
-                <div className="text-[9px] font-mono uppercase">PEQ</div>
-                <div className="text-[11px] font-mono font-bold">{selectedCh.peqOn ? 'IN' : 'BYP'}</div>
-              </button>
-              <button
-                type="button"
-                aria-pressed={selectedCh.compOn}
-                onClick={() => dispatch({ type: 'TOGGLE_COMP', channelId: selectedCh.id })}
-                className={`rounded-md px-2 py-1.5 text-center border transition-colors cursor-pointer ${
+                <button
+                  type="button"
+                  aria-pressed={selectedCh.peqOn}
+                  onClick={() => dispatch({ type: 'TOGGLE_PEQ', channelId: selectedCh.id })}
+                  className="flex-1 min-w-0 px-1.5 py-1.5 text-center cursor-pointer"
+                >
+                  <div className="text-[9px] font-mono uppercase">PEQ</div>
+                  <div className="text-[11px] font-mono font-bold">{selectedCh.peqOn ? 'IN' : 'BYP'}</div>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Open PEQ graph view"
+                  title="Open PEQ view"
+                  onClick={() => setProcessingView('peq')}
+                  className="px-1 flex items-center border-l border-white/10 hover:bg-white/10 cursor-pointer"
+                >
+                  <ArrowUpRight className="w-2.5 h-2.5" />
+                </button>
+              </div>
+
+              <div
+                className={`relative rounded-md border transition-colors flex items-stretch overflow-hidden ${
                   selectedCh.compOn
                     ? 'bg-amber-500/20 border-amber-400 text-amber-200'
                     : 'bg-[#121a29] border-slate-800 text-slate-400'
-                }`}
+                } ${processingView === 'comp' ? 'ring-1 ring-amber-300/60' : ''}`}
               >
-                <div className="text-[9px] font-mono uppercase">Comp</div>
-                <div className="text-[11px] font-mono font-bold">
-                  {selectedCh.compOn ? `${selectedCh.compRatio.toFixed(1)}:1` : 'OUT'}
-                </div>
-              </button>
-              <button
-                type="button"
-                aria-pressed={selectedCh.delayMs > 0}
-                onClick={() =>
-                  dispatch({
-                    type: 'SET_DELAY_MS',
-                    channelId: selectedCh.id,
-                    delayMs: selectedCh.delayMs > 0 ? 0 : 10,
-                  })
-                }
-                title="Click to toggle 0 / 10 ms or fine-tune with slider below"
-                className={`rounded-md px-2 py-1.5 text-center border transition-colors cursor-pointer ${
+                <button
+                  type="button"
+                  aria-pressed={selectedCh.compOn}
+                  onClick={() => dispatch({ type: 'TOGGLE_COMP', channelId: selectedCh.id })}
+                  className="flex-1 min-w-0 px-1.5 py-1.5 text-center cursor-pointer"
+                >
+                  <div className="text-[9px] font-mono uppercase">Comp</div>
+                  <div className="text-[11px] font-mono font-bold">
+                    {selectedCh.compOn
+                      ? selectedCh.compRatio >= 18
+                        ? '∞:1'
+                        : `${selectedCh.compRatio.toFixed(1)}:1`
+                      : 'OUT'}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Open Compressor transfer curve view"
+                  title="Open Compressor curve"
+                  onClick={() => setProcessingView('comp')}
+                  className="px-1 flex items-center border-l border-white/10 hover:bg-white/10 cursor-pointer"
+                >
+                  <ArrowUpRight className="w-2.5 h-2.5" />
+                </button>
+              </div>
+
+              <div
+                className={`relative rounded-md border transition-colors flex items-stretch overflow-hidden ${
                   selectedCh.delayMs > 0
                     ? 'bg-violet-500/20 border-violet-400 text-violet-200'
                     : 'bg-[#121a29] border-slate-800 text-slate-400'
-                }`}
+                } ${processingView === 'delay' ? 'ring-1 ring-violet-300/60' : ''}`}
               >
-                <div className="text-[9px] font-mono uppercase">Delay</div>
-                <div className="text-[11px] font-mono font-bold">{selectedCh.delayMs.toFixed(1)}ms</div>
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={selectedCh.delayMs > 0}
+                  onClick={() =>
+                    dispatch({
+                      type: 'SET_DELAY_MS',
+                      channelId: selectedCh.id,
+                      delayMs: selectedCh.delayMs > 0 ? 0 : 10,
+                    })
+                  }
+                  title="Click to toggle 0 / 10 ms or fine-tune in Delay tab"
+                  className="flex-1 min-w-0 px-1.5 py-1.5 text-center cursor-pointer"
+                >
+                  <div className="text-[9px] font-mono uppercase">Delay</div>
+                  <div className="text-[11px] font-mono font-bold">{selectedCh.delayMs.toFixed(1)}ms</div>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Open Delay ruler view"
+                  title="Open Delay view"
+                  onClick={() => setProcessingView('delay')}
+                  className="px-1 flex items-center border-l border-white/10 hover:bg-white/10 cursor-pointer"
+                >
+                  <ArrowUpRight className="w-2.5 h-2.5" />
+                </button>
+              </div>
             </div>
 
-            <PEQCurveSvg channel={selectedCh} />
+            <div
+              role="tablist"
+              aria-label="Processing screen sub-views"
+              className="grid grid-cols-3 sm:grid-cols-6 gap-1 rounded-lg bg-[#0d1320] border border-slate-800 p-1"
+            >
+              {PROCESSING_SUB_VIEWS.map((view) => {
+                const active = processingView === view.id;
+                return (
+                  <button
+                    key={view.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setProcessingView(view.id)}
+                    className={`py-1 px-1.5 rounded text-[10px] font-mono font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                      active
+                        ? view.activeClass
+                        : 'bg-transparent border-transparent text-slate-400 hover:text-slate-100 hover:bg-slate-800/70'
+                    }`}
+                  >
+                    {view.label}
+                  </button>
+                );
+              })}
+            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-              {selectedCh.peqBands.map((band) => (
-                <div
-                  key={band.label}
-                  className="rounded-lg bg-[#101624] border border-slate-800 p-2 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between text-[10px] font-mono">
-                    <span className="font-bold" style={{ color: PEQ_COLORS[band.label] }}>
-                      {band.label}
-                    </span>
-                    <span className="text-slate-300">
-                      {band.gainDb > 0 ? `+${band.gainDb.toFixed(1)}` : band.gainDb.toFixed(1)} dB
-                    </span>
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-[9px] font-mono text-slate-400">
-                      <span>Gain</span>
-                      <span>-15..+15 dB</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={-15}
-                      max={15}
-                      step={0.5}
-                      value={band.gainDb}
-                      aria-label={`${selectedCh.name} ${band.label} gain`}
-                      aria-valuetext={`${band.gainDb.toFixed(1)} dB`}
-                      onChange={(e) =>
-                        dispatch({
-                          type: 'SET_PEQ_BAND',
-                          channelId: selectedCh.id,
-                          bandLabel: band.label,
-                          patch: { gainDb: Number(e.target.value) },
-                        })
-                      }
-                      className="w-full h-1 accent-sky-400"
-                    />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-[9px] font-mono text-slate-400">
-                      <span>Freq</span>
-                      <span className="text-sky-200">{formatFreq(band.freqHz)} Hz</span>
+            {processingView === 'overview' && (
+              <div className="space-y-3">
+                <PEQCurveSvg channel={selectedCh} onBandChange={handlePeqBandChange} />
+
+                <DynamicsMiniStrip
+                  channel={selectedCh}
+                  state={state}
+                  activeSubView={processingView}
+                  onSelectSubView={setProcessingView}
+                />
+
+                {renderPeqBandCards()}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  <div className="rounded-lg bg-[#101624] border border-slate-800 p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-mono uppercase text-violet-400 font-bold">
+                        Channel Delay <span className="text-[9px] text-slate-400 normal-case">(50 ms max sim)</span>
+                      </span>
+                      <span className="font-mono text-violet-200 font-bold whitespace-nowrap">
+                        {selectedCh.delayMs.toFixed(1)} ms
+                        <span className="text-slate-400 ml-1">
+                          ({(selectedCh.delayMs * 1.13).toFixed(1)} ft)
+                        </span>
+                      </span>
                     </div>
                     <input
                       type="range"
                       min={0}
-                      max={1000}
-                      step={5}
-                      value={freqToLog(band.freqHz, 20, 20000)}
-                      aria-label={`${selectedCh.name} ${band.label} frequency`}
-                      aria-valuetext={`${band.freqHz} Hz`}
+                      max={50}
+                      step={0.5}
+                      value={selectedCh.delayMs}
+                      aria-label="Channel Delay milliseconds"
+                      aria-valuetext={`${selectedCh.delayMs.toFixed(1)} ms`}
                       onChange={(e) =>
                         dispatch({
-                          type: 'SET_PEQ_BAND',
+                          type: 'SET_DELAY_MS',
                           channelId: selectedCh.id,
-                          bandLabel: band.label,
-                          patch: { freqHz: logToFreq(Number(e.target.value), 20, 20000) },
+                          delayMs: Number(e.target.value),
                         })
                       }
-                      className="w-full h-1 accent-cyan-400"
+                      className="w-full h-1.5 accent-violet-400"
                     />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-[9px] font-mono text-slate-400">
-                      <span>Q</span>
-                      <span className="text-emerald-200">{band.q.toFixed(1)}</span>
+                    <div className="text-[9px] font-mono text-slate-500">
+                      Real SQ-5 max: 341 ms @ 96 kHz / 682 ms @ 48 kHz
                     </div>
-                    <input
-                      type="range"
-                      min={0.3}
-                      max={10}
-                      step={0.1}
-                      value={band.q}
-                      aria-label={`${selectedCh.name} ${band.label} Q width`}
-                      aria-valuetext={`Q ${band.q.toFixed(1)}`}
-                      onChange={(e) =>
-                        dispatch({
-                          type: 'SET_PEQ_BAND',
-                          channelId: selectedCh.id,
-                          bandLabel: band.label,
-                          patch: { q: Number(e.target.value) },
-                        })
-                      }
-                      className="w-full h-1 accent-emerald-400"
-                    />
                   </div>
-                </div>
-              ))}
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              <div className="rounded-lg bg-[#101624] border border-slate-800 p-2.5 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-mono uppercase text-violet-400 font-bold">
-                    Channel Delay <span className="text-[9px] text-slate-400 normal-case">(50 ms max sim)</span>
-                  </span>
-                  <span className="font-mono text-violet-200 font-bold">
-                    {selectedCh.delayMs.toFixed(1)} ms
-                    <span className="text-slate-400 ml-1">
-                      ({(selectedCh.delayMs * 1.125).toFixed(1)} ft)
-                    </span>
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={50}
-                  step={0.5}
-                  value={selectedCh.delayMs}
-                  aria-label="Channel Delay milliseconds"
-                  aria-valuetext={`${selectedCh.delayMs.toFixed(1)} ms`}
-                  onChange={(e) =>
-                    dispatch({
-                      type: 'SET_DELAY_MS',
-                      channelId: selectedCh.id,
-                      delayMs: Number(e.target.value),
-                    })
-                  }
-                  className="w-full h-1.5 accent-violet-400"
-                />
-                <div className="text-[9px] font-mono text-slate-500">
-                  Real SQ-5 max: 341 ms @ 96 kHz / 682 ms @ 48 kHz
-                </div>
-              </div>
-
-              <div className="rounded-lg bg-[#101624] border border-slate-800 p-2.5 space-y-2">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono">
-                    <span className="text-slate-400">
-                      INPUT METER (-18 dBFS = 0 dB SQ)
-                      {isSelectedMuted && (
-                        <span className="ml-1.5 px-1 rounded bg-rose-600/25 border border-rose-400/50 text-rose-200 text-[9px] font-bold">
-                          MUTED · PRE
+                  <div className="rounded-lg bg-[#101624] border border-slate-800 p-2.5 space-y-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono">
+                        <span className="text-slate-400">
+                          INPUT METER (-18 dBFS = 0 dB SQ)
+                          {isSelectedMuted && (
+                            <span className="ml-1.5 px-1 rounded bg-rose-600/25 border border-rose-400/50 text-rose-200 text-[9px] font-bold">
+                              MUTED · PRE
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </span>
-                    <span
-                      className={`font-bold ${
-                        isSelectedUsbOffline
-                          ? 'text-rose-300'
-                          : selectedMeterDb >= -3
-                            ? 'text-rose-400'
-                            : selectedMeterDb >= -6
-                              ? 'text-orange-400'
-                              : selectedMeterDb >= -18
-                                ? 'text-yellow-300'
-                                : 'text-emerald-300'
-                      }`}
-                    >
-                      {isSelectedUsbOffline
-                        ? 'USB Offline (SQ-Drive)'
-                        : selectedMeterDb <= -59
-                          ? '-∞'
-                          : `${selectedMeterDb.toFixed(1)} dBFS`}
-                    </span>
-                  </div>
-                  <div className="relative h-2.5 rounded-full bg-[#06090f] border border-slate-800 overflow-hidden">
-                    <div
-                      className={`h-full transition-all ${meterColorClass(selectedMeterDb)}`}
-                      style={{ width: `${meterPercent(selectedMeterDb)}%` }}
-                    />
-                    <div
-                      className="absolute top-0 bottom-0 w-px bg-yellow-300/90 pointer-events-none"
-                      style={{ left: `${meterPercent(-18)}%` }}
-                      title="-18 dBFS (0 dB SQ nominal)"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[10px] font-mono">
-                    <span className="text-slate-400">COMP GR</span>
-                    <span className="text-amber-300 font-bold">-{selectedGrDb.toFixed(1)} dB</span>
-                  </div>
-                  <div className="h-2.5 rounded-full bg-[#06090f] border border-slate-800 overflow-hidden flex justify-end">
-                    <div
-                      className="h-full bg-amber-400 transition-all"
-                      style={{ width: `${Math.min(100, (selectedGrDb / 20) * 100)}%` }}
-                    />
+                        <span
+                          className={`font-bold ${
+                            isSelectedUsbOffline
+                              ? 'text-rose-300'
+                              : selectedMeterDb >= -3
+                                ? 'text-rose-400'
+                                : selectedMeterDb >= -6
+                                  ? 'text-orange-400'
+                                  : selectedMeterDb >= -18
+                                    ? 'text-yellow-300'
+                                    : 'text-emerald-300'
+                          }`}
+                        >
+                          {isSelectedUsbOffline
+                            ? 'USB Offline (SQ-Drive)'
+                            : selectedMeterDb <= -59
+                              ? '-∞'
+                              : `${selectedMeterDb.toFixed(1)} dBFS`}
+                        </span>
+                      </div>
+                      <div className="relative h-2.5 rounded-full bg-[#06090f] border border-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full transition-all ${meterColorClass(selectedMeterDb)}`}
+                          style={{ width: `${meterPercent(selectedMeterDb)}%` }}
+                        />
+                        <div
+                          className="absolute top-0 bottom-0 w-px bg-yellow-300/90 pointer-events-none"
+                          style={{ left: `${meterPercent(-18)}%` }}
+                          title="-18 dBFS (0 dB SQ nominal)"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px] font-mono">
+                        <span className="text-slate-400">COMP GR</span>
+                        <span className="text-amber-300 font-bold">-{selectedGrDb.toFixed(1)} dB</span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-[#06090f] border border-slate-800 overflow-hidden flex justify-end">
+                        <div
+                          className="h-full bg-amber-400 transition-all"
+                          style={{ width: `${Math.min(100, (selectedGrDb / 20) * 100)}%` }}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
+
+            {processingView === 'preamp' && (
+              <PreampVisualPanel channel={selectedCh} state={state} dispatch={dispatch} />
+            )}
+
+            {processingView === 'gate' && (
+              <GateVisualPanel channel={selectedCh} state={state} dispatch={dispatch} />
+            )}
+
+            {processingView === 'peq' && (
+              <div className="space-y-3">
+                <PEQCurveSvg
+                  channel={selectedCh}
+                  onBandChange={handlePeqBandChange}
+                  heightClass="h-48 sm:h-56"
+                />
+
+                <div className="rounded-lg bg-[#0d1320] border border-slate-800 p-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono font-black uppercase text-amber-400">
+                        High-Pass Filter (HPF)
+                      </span>
+                      <span className="text-[11px] font-mono text-amber-200 font-bold">
+                        {selectedCh.hpfOn
+                          ? `${formatFreq(selectedCh.hpfHz)} Hz · ${selectedCh.hpfSlopeDb} dB/oct`
+                          : 'Bypassed'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="inline-flex rounded bg-slate-950 border border-slate-700 p-0.5">
+                        {HPF_SLOPES.map((slope) => (
+                          <button
+                            key={slope}
+                            type="button"
+                            aria-pressed={selectedCh.hpfSlopeDb === slope}
+                            aria-label={`Set HPF slope to ${slope} dB per octave`}
+                            onClick={() =>
+                              dispatch({
+                                type: 'SET_HPF_SLOPE',
+                                channelId: selectedCh.id,
+                                slopeDb: slope,
+                              })
+                            }
+                            className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold cursor-pointer ${
+                              selectedCh.hpfSlopeDb === slope
+                                ? 'bg-amber-400 text-slate-950'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {slope} dB
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        aria-pressed={selectedCh.hpfOn}
+                        onClick={() => dispatch({ type: 'TOGGLE_HPF', channelId: selectedCh.id })}
+                        className={`px-2.5 py-1 rounded text-[10px] font-mono font-black border cursor-pointer ${
+                          selectedCh.hpfOn
+                            ? 'bg-amber-500 border-amber-300 text-slate-950'
+                            : 'bg-slate-800 border-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {selectedCh.hpfOn ? 'IN' : 'OUT'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-center">
+                    <div>
+                      <div className="flex justify-between text-[9px] font-mono text-slate-400 mb-0.5">
+                        <span>Cutoff (20..2000 Hz)</span>
+                        <span className="text-amber-300 font-bold">{selectedCh.hpfHz} Hz</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={1000}
+                        step={5}
+                        value={freqToLog(selectedCh.hpfHz, 20, 2000)}
+                        aria-label="HPF Cutoff Frequency"
+                        aria-valuetext={`${selectedCh.hpfHz} Hz`}
+                        onChange={(e) =>
+                          dispatch({
+                            type: 'SET_HPF_HZ',
+                            channelId: selectedCh.id,
+                            hpfHz: logToFreq(Number(e.target.value), 20, 2000),
+                          })
+                        }
+                        className="w-full h-1.5 accent-amber-400"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {HPF_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            if (selectedCh.hpfOn !== preset.on) {
+                              dispatch({ type: 'TOGGLE_HPF', channelId: selectedCh.id });
+                            }
+                            if (preset.on) {
+                              dispatch({
+                                type: 'SET_HPF_HZ',
+                                channelId: selectedCh.id,
+                                hpfHz: preset.hz,
+                              });
+                            }
+                          }}
+                          className="px-2 py-1 rounded bg-slate-900 border border-slate-700 hover:border-amber-400 text-[9px] font-mono font-bold text-slate-200 cursor-pointer"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {renderPeqBandCards()}
+              </div>
+            )}
+
+            {processingView === 'comp' && (
+              <CompressorVisualPanel channel={selectedCh} state={state} dispatch={dispatch} />
+            )}
+
+            {processingView === 'delay' && (
+              <DelayVisualPanel channel={selectedCh} dispatch={dispatch} />
+            )}
           </div>
         )}
 

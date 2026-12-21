@@ -214,9 +214,18 @@ export interface SQ5Channel {
   hpfSlopeDb: SQ5HpfSlopeDb;
   gateOn: boolean;
   gateThresholdDb: number;
+  gateDepthDb?: number; // 0..60 positive attenuation readout (default 24)
+  gateAttackMs?: number; // 0.05..200 (default 1)
+  gateHoldMs?: number; // 1..2000 (default 50)
+  gateReleaseMs?: number; // 10..4000 (default 150)
   compOn: boolean;
   compThresholdDb: number;
   compRatio: number;
+  compMode?: 'RMS' | 'Peak'; // real SQ-5 stock detection modes (default 'RMS')
+  compKnee?: 'Hard' | 'Soft'; // default 'Soft'
+  compAttackMs?: number; // 0.3..300 (default 10)
+  compReleaseMs?: number; // 10..2000 (default 120)
+  compMakeupDb?: number; // 0..18 (default 0)
   peqOn: boolean;
   peqBands: PEQBand[];
   muted: boolean;

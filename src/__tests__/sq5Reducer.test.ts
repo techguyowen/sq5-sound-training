@@ -1116,4 +1116,140 @@ describe('SIMULATOR_MISSIONS solvability', () => {
     expect(SQ5_METER_LADDER_SEGMENTS[0].thresholdDb).toBe(-3);
     expect(SQ5_METER_LADDER_SEGMENTS[0].sqLabel).toBe('+15');
   });
+
+  it('initializes and clamps SET_GATE_PARAMS and reflects gateDepthDb in getChannelOutputMeterDb', () => {
+    const initial = createInitialSQ5State();
+    expect(initial.channels.ch9.gateDepthDb).toBe(24);
+    expect(initial.channels.ch9.gateAttackMs).toBe(1);
+    expect(initial.channels.ch9.gateHoldMs).toBe(50);
+    expect(initial.channels.ch9.gateReleaseMs).toBe(150);
+
+    const lowClamped = sq5Reducer(initial, {
+      type: 'SET_GATE_PARAMS',
+      channelId: 'ch9',
+      patch: {
+        gateThresholdDb: -120,
+        gateDepthDb: -10,
+        gateAttackMs: 0.01,
+        gateHoldMs: 0,
+        gateReleaseMs: 2,
+      },
+    });
+    expect(lowClamped.channels.ch9.gateThresholdDb).toBe(-90);
+    expect(lowClamped.channels.ch9.gateDepthDb).toBe(0);
+    expect(lowClamped.channels.ch9.gateAttackMs).toBe(0.05);
+    expect(lowClamped.channels.ch9.gateHoldMs).toBe(1);
+    expect(lowClamped.channels.ch9.gateReleaseMs).toBe(10);
+
+    const highClamped = sq5Reducer(lowClamped, {
+      type: 'SET_GATE_PARAMS',
+      channelId: 'ch9',
+      patch: {
+        gateThresholdDb: 12,
+        gateDepthDb: 80,
+        gateAttackMs: 500,
+        gateHoldMs: 5000,
+        gateReleaseMs: 9000,
+      },
+    });
+    expect(highClamped.channels.ch9.gateThresholdDb).toBe(0);
+    expect(highClamped.channels.ch9.gateDepthDb).toBe(60);
+    expect(highClamped.channels.ch9.gateAttackMs).toBe(200);
+    expect(highClamped.channels.ch9.gateHoldMs).toBe(2000);
+    expect(highClamped.channels.ch9.gateReleaseMs).toBe(4000);
+
+    // Partial update preserves unspecified gate fields and drives live output meter attenuation
+    // ch9: nominal -38, gain 22 -> -16 dBFS; faderDb -2; gateOn true; threshold -10 engages gate
+    const gatedDepth12 = applyActions(initial, [
+      { type: 'SET_FADER', channelId: 'ch9', faderDb: 0 },
+      { type: 'SET_GATE_PARAMS', channelId: 'ch9', patch: { gateThresholdDb: -10, gateDepthDb: 12 } },
+    ]);
+    expect(gatedDepth12.channels.ch9.gateAttackMs).toBe(1);
+    expect(gatedDepth12.channels.ch9.gateHoldMs).toBe(50);
+    expect(gatedDepth12.channels.ch9.gateReleaseMs).toBe(150);
+    expect(getChannelMeterDb(gatedDepth12.channels.ch9, gatedDepth12)).toBe(-16);
+    expect(getChannelOutputMeterDb(gatedDepth12.channels.ch9, gatedDepth12)).toBe(-28);
+
+    const gatedDepth30 = sq5Reducer(gatedDepth12, {
+      type: 'SET_GATE_PARAMS',
+      channelId: 'ch9',
+      patch: { gateDepthDb: 30 },
+    });
+    expect(getChannelOutputMeterDb(gatedDepth30.channels.ch9, gatedDepth30)).toBe(-46);
+  });
+
+  it('initializes and clamps SET_COMP_PARAMS and reflects compMakeupDb in getChannelOutputMeterDb', () => {
+    const initial = createInitialSQ5State();
+    expect(initial.channels.ch2.compMode).toBe('RMS');
+    expect(initial.channels.ch2.compKnee).toBe('Soft');
+    expect(initial.channels.ch2.compAttackMs).toBe(10);
+    expect(initial.channels.ch2.compReleaseMs).toBe(120);
+    expect(initial.channels.ch2.compMakeupDb).toBe(0);
+
+    const lowClamped = sq5Reducer(initial, {
+      type: 'SET_COMP_PARAMS',
+      channelId: 'ch2',
+      patch: {
+        compThresholdDb: -80,
+        compRatio: 0.5,
+        compMode: 'Peak',
+        compKnee: 'Hard',
+        compAttackMs: 0.05,
+        compReleaseMs: 2,
+        compMakeupDb: -6,
+      },
+    });
+    expect(lowClamped.channels.ch2.compThresholdDb).toBe(-46);
+    expect(lowClamped.channels.ch2.compRatio).toBe(1);
+    expect(lowClamped.channels.ch2.compMode).toBe('Peak');
+    expect(lowClamped.channels.ch2.compKnee).toBe('Hard');
+    expect(lowClamped.channels.ch2.compAttackMs).toBe(0.3);
+    expect(lowClamped.channels.ch2.compReleaseMs).toBe(10);
+    expect(lowClamped.channels.ch2.compMakeupDb).toBe(0);
+
+    const highClamped = sq5Reducer(lowClamped, {
+      type: 'SET_COMP_PARAMS',
+      channelId: 'ch2',
+      patch: {
+        compThresholdDb: 40,
+        compRatio: 50,
+        compAttackMs: 900,
+        compReleaseMs: 5000,
+        compMakeupDb: 30,
+      },
+    });
+    expect(highClamped.channels.ch2.compThresholdDb).toBe(18);
+    expect(highClamped.channels.ch2.compRatio).toBe(20);
+    expect(highClamped.channels.ch2.compMode).toBe('Peak');
+    expect(highClamped.channels.ch2.compKnee).toBe('Hard');
+    expect(highClamped.channels.ch2.compAttackMs).toBe(300);
+    expect(highClamped.channels.ch2.compReleaseMs).toBe(2000);
+    expect(highClamped.channels.ch2.compMakeupDb).toBe(18);
+
+    // ch2 unmuted at fader 0, gain 36: raw = -6 dBFS, thr = 0 (-18 dBFS), ratio 3 -> GR = 8 dB -> -14 dBFS
+    const baseComp = applyActions(initial, [
+      { type: 'TOGGLE_MUTE', channelId: 'ch2' },
+      { type: 'SET_FADER', channelId: 'ch2', faderDb: 0 },
+      { type: 'SET_GAIN', channelId: 'ch2', gainDb: 36 },
+    ]);
+    expect(getChannelOutputMeterDb(baseComp.channels.ch2, baseComp)).toBe(-14);
+
+    // Adding +6 dB makeup lifts output from -14 to -8 dBFS without altering GR or pre-comp meter
+    const withMakeup = sq5Reducer(baseComp, {
+      type: 'SET_COMP_PARAMS',
+      channelId: 'ch2',
+      patch: { compMakeupDb: 6 },
+    });
+    expect(getChannelMeterDb(withMakeup.channels.ch2, withMakeup)).toBe(-6);
+    expect(getChannelCompGrDb(withMakeup.channels.ch2, withMakeup)).toBe(8);
+    expect(getChannelOutputMeterDb(withMakeup.channels.ch2, withMakeup)).toBe(-8);
+
+    // High makeup (+18 dB) still clamps output meter ceiling at 0 dBFS
+    const clampedOutput = sq5Reducer(withMakeup, {
+      type: 'SET_COMP_PARAMS',
+      channelId: 'ch2',
+      patch: { compMakeupDb: 18 },
+    });
+    expect(getChannelOutputMeterDb(clampedOutput.channels.ch2, clampedOutput)).toBe(0);
+  });
 });
