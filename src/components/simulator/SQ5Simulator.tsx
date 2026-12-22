@@ -64,7 +64,7 @@ export function SQ5Simulator({
     resolveInitialMissionId(initialMissionId, progress.experienceMode),
   );
   const [state, dispatch] = useReducer(sq5Reducer, activeMissionId, buildMissionState);
-  const [missionExpanded, setMissionExpanded] = useState(true);
+  const [missionExpanded, setMissionExpanded] = useState(false);
   const [showHints, setShowHints] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [activeTourZone, setActiveTourZone] = useState<TourZoneId>(1);
@@ -129,7 +129,7 @@ export function SQ5Simulator({
     if (validId) {
       setActiveMissionId(validId);
       setShowHints(false);
-      setMissionExpanded(true);
+      setMissionExpanded(false);
       setPanicResetConfirmed(false);
       setIoSubTab('inputs');
       setUtilityFocus(false);
@@ -400,7 +400,7 @@ export function SQ5Simulator({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <div className="print-only hidden rounded-lg border border-slate-500 p-3 text-xs text-slate-800">
         Interactive Allen &amp; Heath SQ-5 Simulator controls are hidden in print view. Active mission:{' '}
         <strong>{activeMission ? activeMission.title : 'Free-Play Sandbox'}</strong>.
@@ -446,21 +446,18 @@ export function SQ5Simulator({
 
       <section
         aria-label="Allen & Heath SQ-5 Console Surface"
-        className="no-print rounded-2xl bg-gradient-to-b from-[#111620] to-[#0a0d14] border-2 border-[#2a3446] text-slate-100 p-3 sm:p-4 shadow-2xl space-y-3.5"
+        className="no-print rounded-2xl bg-gradient-to-b from-[#111620] to-[#0a0d14] border border-[#2a3446] text-slate-100 p-2.5 sm:p-3 shadow-2xl space-y-2.5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1.5 border-b border-slate-800/90">
-          <div className="flex items-center gap-2.5">
-            <span className="text-[11px] font-black tracking-[0.2em] uppercase text-slate-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1 border-b border-slate-800/80">
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-black tracking-[0.2em] uppercase text-slate-300">
               ALLEN&amp;HEATH
             </span>
-            <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-500/40 text-[10px] font-mono font-black text-cyan-300">
+            <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/35 text-[10px] font-mono font-bold text-cyan-300">
               SQ-5
             </span>
-            <span className="hidden sm:inline text-[10px] font-mono text-slate-500">
-              96kHz XCVI FPGA DIGITAL MIXER
-            </span>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-slate-400">
+          <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-slate-500">
             {tourOpen && (
               <TourHotspotBadge
                 zone={9}
@@ -470,27 +467,24 @@ export function SQ5Simulator({
               />
             )}
             <span
-              className={`px-2 py-0.5 rounded border ${
+              className={`px-1.5 py-0.5 rounded border ${
                 isAtHomeBase
-                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                  : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300/90'
+                  : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
               }`}
             >
               {isAtHomeBase
-                ? 'Home Base: Layer A · LR · Processing'
-                : `Active: Layer ${state.activeLayer} · ${activeMixMeta.label} · ${state.activeScreen}`}
+                ? 'Layer A · LR · Processing'
+                : `Layer ${state.activeLayer} · ${activeMixMeta.label} · ${state.activeScreen}`}
             </span>
-            <span className="flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              SLink 96kHz
-            </span>
-            <span className="hidden md:inline">
-              Bus: {state.busConfig.auxCount} Aux / {state.busConfig.groupCount} Grp
+            <span className="hidden sm:inline-flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
+              96kHz · {state.busConfig.auxCount}A/{state.busConfig.groupCount}G
             </span>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-[264px_minmax(0,1fr)_256px] gap-2.5 items-stretch">
+        <div className="grid grid-cols-1 xl:grid-cols-[264px_minmax(0,1fr)_256px] gap-2 items-stretch">
           <ChannelStripPanel
             state={state}
             dispatch={guidedDispatch}

@@ -152,8 +152,8 @@ export function CrisisDrills({ initialScenarioId = null, onScenarioChange }: Cri
         : null;
 
     return (
-      <div className="max-w-4xl mx-auto space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="max-w-4xl mx-auto space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={exitScenario}
@@ -173,7 +173,7 @@ export function CrisisDrills({ initialScenarioId = null, onScenarioChange }: Cri
           </button>
         </div>
 
-        <header className="panel-card rounded-xl p-5 space-y-2.5">
+        <header className="panel-card rounded-xl px-4 py-3 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
             <span
               className={`px-2 py-0.5 rounded font-bold uppercase ${
@@ -186,44 +186,46 @@ export function CrisisDrills({ initialScenarioId = null, onScenarioChange }: Cri
               <Clock className="w-3 h-3" /> {activeScenario.timeContext}
             </span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)]">
+          <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">
             {activeScenario.title}
           </h1>
           <p className="text-xs text-[var(--text-secondary)]">{activeScenario.summary}</p>
         </header>
 
         {history.length > 0 && (
-          <section className="space-y-2">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-              Step History
-            </div>
-            {history.map((entry, idx) => (
-              <div
-                key={`${entry.nodeId}-${entry.choiceId}`}
-                className="console-elevated rounded-lg p-3.5 space-y-1.5 text-xs"
-              >
-                <div className="text-[11px] text-[var(--text-muted)] leading-snug">
-                  <span className="font-mono font-semibold uppercase mr-1.5">
-                    Situation {idx + 1}:
-                  </span>
-                  {entry.situation}
-                </div>
-                <div className="font-semibold text-[var(--text-primary)]">
-                  Your Move: {entry.choiceLabel}
-                </div>
+          <details className="panel-card rounded-xl px-4 py-2.5">
+            <summary className="cursor-pointer text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] select-none">
+              Previous steps ({history.length})
+            </summary>
+            <div className="space-y-2 pt-3">
+              {history.map((entry, idx) => (
                 <div
-                  className={`px-2.5 py-1.5 rounded-md ${
-                    entry.isOptimal ? 'callout-emerald' : 'callout-amber'
-                  }`}
+                  key={`${entry.nodeId}-${entry.choiceId}`}
+                  className="console-elevated rounded-lg p-3.5 space-y-1.5 text-xs"
                 >
-                  {entry.feedback}
+                  <div className="text-[11px] text-[var(--text-muted)] leading-snug">
+                    <span className="font-mono font-semibold uppercase mr-1.5">
+                      Situation {idx + 1}:
+                    </span>
+                    {entry.situation}
+                  </div>
+                  <div className="font-semibold text-[var(--text-primary)]">
+                    Your Move: {entry.choiceLabel}
+                  </div>
+                  <div
+                    className={`px-2.5 py-1.5 rounded-md ${
+                      entry.isOptimal ? 'callout-emerald' : 'callout-amber'
+                    }`}
+                  >
+                    {entry.feedback}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </section>
+              ))}
+            </div>
+          </details>
         )}
 
-        <section className="panel-card rounded-xl p-5 space-y-4">
+        <section className="panel-card rounded-xl p-4 sm:p-5 space-y-3.5">
           <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[var(--accent-cyan)]">
             <Radio className="w-4 h-4" />
             <span>Live Booth Status &amp; SQ-5 Readout</span>
@@ -358,8 +360,7 @@ export function CrisisDrills({ initialScenarioId = null, onScenarioChange }: Cri
             Sunday Crisis Troubleshooting Drills
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Build calm, fast troubleshooting instincts before Sunday morning. Read the SQ-5 console
-            readouts and trace signal flow systematically.
+            Practice calm, fast troubleshooting using live SQ-5 console readouts.
           </p>
         </div>
 

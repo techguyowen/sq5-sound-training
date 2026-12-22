@@ -10,9 +10,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
-  Compass,
   Copy,
-  Eye,
   FileText,
   Headphones,
   HelpCircle,
@@ -20,12 +18,14 @@ import {
   List,
   Monitor,
   MousePointerClick,
+  PanelLeft,
   Pause,
   Play,
   Printer,
   RotateCcw,
   Search,
   Sliders,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Target,
@@ -471,7 +471,12 @@ export function CurriculumView({
   const [levelFilter, setLevelFilter] = useState<LessonLevel | 'All'>(initialLevel);
   const [savedOnly, setSavedOnly] = useState(false);
   const [query, setQuery] = useState('');
+  const [outlineOpen, setOutlineOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(
+    () => initialLevel !== 'All',
+  );
   const [mobileOutlineOpen, setMobileOutlineOpen] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const [glossaryPeekOpen, setGlossaryPeekOpen] = useState(false);
   const [glossaryPeekQuery, setGlossaryPeekQuery] = useState('');
   const [activePopover, setActivePopover] = useState<{
@@ -543,6 +548,9 @@ export function CurriculumView({
 
   useEffect(() => {
     setLevelFilter(initialLevel);
+    if (initialLevel !== 'All') {
+      setFiltersOpen(true);
+    }
   }, [initialLevel]);
 
   useEffect(() => {
@@ -771,6 +779,15 @@ export function CurriculumView({
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
   }, [useNeuralAudio, ttsStatus, flatTimingWords, syncActiveWordAtTime]);
+
+  useEffect(() => {
+    if (
+      activeWord &&
+      (activeWord.blockId === 'summary-title' || activeWord.blockId.startsWith('summary-pt-'))
+    ) {
+      setSummaryOpen(true);
+    }
+  }, [activeWord]);
 
   useEffect(() => {
     if (!autoFollow || ttsStatus !== 'playing' || !activeWord) return;
@@ -1110,6 +1127,7 @@ export function CurriculumView({
       setContextMenu(null);
       setAudioLoadedDuration(null);
       setCheckedObjectives([]);
+      setSummaryOpen(false);
       setNoteDraft(lessonId ? (progress.lessonNotes[lessonId] ?? '') : '');
     }
   }, [activeLesson?.id, progress.lessonNotes, stopSpeech]);
@@ -1131,26 +1149,6 @@ export function CurriculumView({
         entry.plainEnglish.toLowerCase().includes(q),
     );
   }, [glossaryPeekQuery]);
-
-  const readinessStats = useMemo(() => {
-    const coreLessons = allLessons.filter(
-      (l) => l.level === 'Absolute Basics' || l.level === 'Foundations',
-    );
-    const starterLabs = SIMULATOR_MISSIONS.filter((m) => m.id.startsWith('lab-basic-'));
-    const sundayDone =
-      coreLessons.filter((l) => progress.completedLessons.includes(l.id)).length +
-      starterLabs.filter((m) => progress.completedMissions.includes(m.id)).length;
-    const sundayTotal = coreLessons.length + starterLabs.length;
-    const sundayPct = sundayTotal > 0 ? Math.round((sundayDone / sundayTotal) * 100) : 0;
-
-    const fullDone =
-      allLessons.filter((l) => progress.completedLessons.includes(l.id)).length +
-      SIMULATOR_MISSIONS.filter((m) => progress.completedMissions.includes(m.id)).length;
-    const fullTotal = allLessons.length + SIMULATOR_MISSIONS.length;
-    const fullPct = fullTotal > 0 ? Math.round((fullDone / fullTotal) * 100) : 0;
-
-    return { sundayDone, sundayTotal, sundayPct, fullDone, fullTotal, fullPct };
-  }, [allLessons, progress.completedLessons, progress.completedMissions]);
 
   const trackCompletedCount = useMemo(
     () => trackLessons.filter((l) => progress.completedLessons.includes(l.id)).length,
@@ -1369,9 +1367,12 @@ export function CurriculumView({
     setQuizSubmitted(false);
   };
 
+  const showFilters = filtersOpen || savedOnly || levelFilter !== 'All';
+  const activeFilterCount = (savedOnly ? 1 : 0) + (levelFilter !== 'All' ? 1 : 0);
+
   const renderOutlineContent = () => (
     <div className="flex flex-col h-full">
-      <div className="p-3.5 border-b border-[var(--border-subtle)] space-y-3">
+      <div className="p-3.5 border-b border-[var(--border-subtle)] space-y-2.5">
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
           <button
             type="button"
@@ -1397,38 +1398,10 @@ export function CurriculumView({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 text-[10px]">
-          <div className="rounded-lg p-2 bg-[var(--bg-elevated)] border border-[var(--border-subtle)] space-y-1">
-            <div className="flex items-center justify-between font-mono">
-              <span className="text-[var(--accent-emerald)] font-bold">Sunday-Ready</span>
-              <span className="font-bold text-[var(--text-primary)]">{readinessStats.sundayPct}%</span>
-            </div>
-            <div className="w-full h-1 rounded-full bg-[var(--bg-surface)] overflow-hidden">
-              <div
-                className="h-full bg-[var(--accent-emerald)] transition-all duration-300"
-                style={{ width: `${readinessStats.sundayPct}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="rounded-lg p-2 bg-[var(--bg-elevated)] border border-[var(--border-subtle)] space-y-1">
-            <div className="flex items-center justify-between font-mono">
-              <span className="text-[var(--accent-cyan)] font-bold">Full System</span>
-              <span className="font-bold text-[var(--text-primary)]">{readinessStats.fullPct}%</span>
-            </div>
-            <div className="w-full h-1 rounded-full bg-[var(--bg-surface)] overflow-hidden">
-              <div
-                className="h-full bg-[var(--accent-cyan)] transition-all duration-300"
-                style={{ width: `${readinessStats.fullPct}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
         <div className="space-y-1.5 px-0.5">
           <div className="flex items-center justify-between text-[11px]">
             <span className="font-medium text-[var(--text-secondary)]">
-              {activeTrack === 'sq5' ? 'SQ-5 Master Course' : 'Live Sound Technical'}
+              {activeTrack === 'sq5' ? 'SQ-5 Master' : 'Live Sound'}
             </span>
             <span className="font-mono font-semibold text-[var(--text-primary)]">
               {trackCompletedCount}/{trackLessons.length} ({trackPercent}%)
@@ -1446,95 +1419,117 @@ export function CurriculumView({
           </div>
         </div>
 
-        {progress.experienceMode !== 'all' && (
-          <div
-            className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]"
-            role="group"
-            aria-label="Lesson ordering"
-          >
-            <button
-              type="button"
-              onClick={() => setPersonaFocus('recommended')}
-              className={`flex-1 py-1 rounded-md text-[10px] font-semibold transition-colors ${
-                personaFocus === 'recommended'
-                  ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {progress.experienceMode === 'beginner' ? 'New First' : 'Transition First'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPersonaFocus('all')}
-              className={`flex-1 py-1 rounded-md text-[10px] font-semibold transition-colors ${
-                personaFocus === 'all'
-                  ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              Course Order
-            </button>
+        <div className="flex items-center gap-1.5">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search lessons..."
+              className="w-full pl-8 pr-7 py-1.5 rounded-lg text-xs bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)]"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                aria-label="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
-        )}
-
-        <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search topics, EQ, SLink..."
-            className="w-full pl-8 pr-7 py-2 rounded-lg text-xs bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)]"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              aria-label="Clear search"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
-            aria-pressed={savedOnly}
-            onClick={() => setSavedOnly((v) => !v)}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors ${
-              savedOnly
-                ? 'badge-amber'
+            aria-expanded={showFilters}
+            onClick={() => setFiltersOpen((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors shrink-0 ${
+              showFilters || activeFilterCount > 0
+                ? 'bg-[var(--bg-surface)] border-[var(--accent-cyan)]/50 text-[var(--accent-cyan)]'
                 : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Bookmark className={`w-2.5 h-2.5 ${savedOnly ? 'fill-current' : ''}`} />
-            <span>Saved{trackSavedCount > 0 ? ` (${trackSavedCount})` : ''}</span>
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Filter</span>
+            {activeFilterCount > 0 && (
+              <span className="font-mono text-[10px]">({activeFilterCount})</span>
+            )}
           </button>
-          {LEVEL_FILTERS.map((lvl) => {
-            const active = levelFilter === lvl;
-            const isBasics = lvl === 'Absolute Basics';
-            return (
+        </div>
+
+        {showFilters && (
+          <div className="space-y-2 pt-0.5">
+            {progress.experienceMode !== 'all' && (
+              <div
+                className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]"
+                role="group"
+                aria-label="Lesson ordering"
+              >
+                <button
+                  type="button"
+                  onClick={() => setPersonaFocus('recommended')}
+                  className={`flex-1 py-1 rounded-md text-[10px] font-semibold transition-colors ${
+                    personaFocus === 'recommended'
+                      ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {progress.experienceMode === 'beginner' ? 'New First' : 'Transition First'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPersonaFocus('all')}
+                  className={`flex-1 py-1 rounded-md text-[10px] font-semibold transition-colors ${
+                    personaFocus === 'all'
+                      ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Course Order
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-1.5">
               <button
-                key={lvl}
                 type="button"
-                onClick={() => setLevelFilter(lvl)}
-                className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors ${
-                  active
-                    ? isBasics
-                      ? 'badge-emerald'
-                      : 'badge-cyan'
-                    : isBasics
-                      ? 'bg-[var(--emerald-bg)] text-[var(--emerald-text)] border-[var(--emerald-border)] opacity-80 hover:opacity-100'
-                      : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                aria-pressed={savedOnly}
+                onClick={() => setSavedOnly((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors ${
+                  savedOnly
+                    ? 'badge-amber'
+                    : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {lvl}
+                <Bookmark className={`w-2.5 h-2.5 ${savedOnly ? 'fill-current' : ''}`} />
+                <span>Saved{trackSavedCount > 0 ? ` (${trackSavedCount})` : ''}</span>
               </button>
-            );
-          })}
-        </div>
+              {LEVEL_FILTERS.map((lvl) => {
+                const active = levelFilter === lvl;
+                const isBasics = lvl === 'Absolute Basics';
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setLevelFilter(lvl)}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors ${
+                      active
+                        ? isBasics
+                          ? 'badge-emerald'
+                          : 'badge-cyan'
+                        : isBasics
+                          ? 'bg-[var(--emerald-bg)] text-[var(--emerald-text)] border-[var(--emerald-border)] opacity-80 hover:opacity-100'
+                          : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {lvl}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
@@ -1672,107 +1667,76 @@ export function CurriculumView({
       </div>
 
       <div className="flex flex-col lg:flex-row items-start gap-8">
-        <aside className="no-print hidden lg:flex w-80 shrink-0 sticky top-20 max-h-[calc(100vh-6.5rem)] panel-card rounded-2xl overflow-hidden flex-col">
-          {renderOutlineContent()}
-        </aside>
+        {outlineOpen && (
+          <aside className="no-print hidden lg:flex w-80 shrink-0 sticky top-20 max-h-[calc(100vh-6.5rem)] panel-card rounded-2xl overflow-hidden flex-col">
+            {renderOutlineContent()}
+          </aside>
+        )}
 
-        <div ref={lessonContentRef} className="flex-1 min-w-0 w-full max-w-3xl space-y-8">
+        <div
+          ref={lessonContentRef}
+          className={`flex-1 min-w-0 w-full max-w-3xl space-y-6 ${outlineOpen ? '' : 'mx-auto'}`}
+        >
           {activeLesson ? (
             <>
-              <div className="no-print panel-card rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="inline-flex items-center gap-1.5 font-mono font-bold uppercase tracking-wider text-[10px] text-[var(--accent-cyan)]">
-                    <Compass className="w-3.5 h-3.5" />
-                    Your Guide
-                  </span>
-                  <span className="font-mono font-semibold text-[var(--text-primary)]">
-                    Lesson {currentTrackIndex >= 0 ? currentTrackIndex + 1 : activeLesson.order} of{' '}
-                    {trackLessons.length}
-                  </span>
-                  <span className="text-[var(--text-muted)]">·</span>
-                  <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
-                    <Clock className="w-3 h-3" />
-                    {activeLesson.estimatedMinutes} min read
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {activeLesson.relatedMissionId && (
+              <div className="no-print space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)] text-xs">
+                  <div className="flex items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={() =>
-                        onLaunchMission(activeLesson.relatedMissionId!, {
-                          id: activeLesson.id,
-                          title: activeLesson.title,
-                          track: activeLesson.track,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold badge-cyan hover:brightness-110 transition-all"
+                      aria-pressed={outlineOpen}
+                      onClick={() => setOutlineOpen((v) => !v)}
+                      className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/50 transition-colors"
                     >
-                      <Sliders className="w-3 h-3" />
-                      <span>Jump to Lab</span>
+                      <PanelLeft className="w-3.5 h-3.5" />
+                      <span>Outline</span>
                     </button>
-                  )}
-                  {nextLesson && (
-                    <button
-                      type="button"
-                      onClick={() => selectLesson(nextLesson.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60 transition-colors"
-                    >
-                      <span>Next Lesson</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <header className="space-y-5 pb-6 border-b border-[var(--border-subtle)]">
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                    <span
-                      className={`px-2.5 py-1 rounded-md font-semibold uppercase tracking-wider ${
-                        activeLesson.track === 'sq5' ? 'badge-cyan' : 'badge-emerald'
-                      }`}
-                    >
-                      {activeLesson.track === 'sq5' ? 'SQ-5 Master Course' : 'Live Sound Technical'} ·
-                      Lesson {activeLesson.order}
+                    <span className="font-mono font-semibold text-[var(--text-secondary)]">
+                      Lesson {currentTrackIndex >= 0 ? currentTrackIndex + 1 : activeLesson.order} of{' '}
+                      {trackLessons.length}
                     </span>
-
-                    <span
-                      className={`px-2.5 py-1 rounded-md font-semibold ${getLevelBadgeClass(
-                        activeLesson.level,
-                      )}`}
-                    >
-                      {activeLesson.level}
-                    </span>
-
-                    <span className="inline-flex items-center gap-1 px-2 py-1 text-[var(--text-muted)]">
-                      <Clock className="w-3.5 h-3.5" />
-                      {activeLesson.estimatedMinutes} min read
-                    </span>
-
-                    {savedQuiz && (
-                      <span className="px-2.5 py-1 rounded-md badge-amber font-semibold">
-                        Quiz {savedQuiz.score}/{savedQuiz.total}
-                      </span>
-                    )}
-
-                    {isCompleted && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md badge-emerald font-semibold">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Completed
-                      </span>
-                    )}
                   </div>
 
-                  <div className="no-print flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-expanded={glossaryPeekOpen}
+                      onClick={() => setGlossaryPeekOpen((prev) => !prev)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                        glossaryPeekOpen
+                          ? 'badge-emerald'
+                          : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-emerald)]/60'
+                      }`}
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>Glossary</span>
+                    </button>
+
+                    {activeLesson.relatedMissionId && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onLaunchMission(activeLesson.relatedMissionId!, {
+                            id: activeLesson.id,
+                            title: activeLesson.title,
+                            track: activeLesson.track,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold badge-cyan hover:brightness-110 transition-all"
+                      >
+                        <Sliders className="w-3 h-3" />
+                        <span>Lab</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       aria-pressed={isBookmarked}
                       onClick={() => toggleBookmark(activeLesson.id)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
                         isBookmarked
                           ? 'badge-amber'
-                          : 'console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)]/60'
+                          : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)]/60'
                       }`}
                     >
                       <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
@@ -1782,15 +1746,122 @@ export function CurriculumView({
                     <button
                       type="button"
                       onClick={() => window.print()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated text-[var(--text-primary)] hover:border-[var(--accent-cyan)] transition-colors"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/50 transition-colors"
                     >
-                      <Printer className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
-                      <span>Print This Lesson</span>
+                      <Printer className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Print</span>
                     </button>
+
+                    {nextLesson && (
+                      <button
+                        type="button"
+                        onClick={() => selectLesson(nextLesson.id)}
+                        title={`Next: ${nextLesson.title}`}
+                        aria-label={`Next lesson: ${nextLesson.title}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60 transition-colors"
+                      >
+                        <span className="hidden sm:inline">Next</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                <div className="space-y-2.5">
+                {glossaryPeekOpen && (
+                  <div className="panel-card rounded-xl p-3.5 border-[var(--emerald-border)] space-y-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="relative flex-1">
+                        <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={glossaryPeekQuery}
+                          onChange={(e) => setGlossaryPeekQuery(e.target.value)}
+                          placeholder="Lookup any button or term (SEL, PAFL, Gain, Aux, XLR)..."
+                          className="w-full pl-8 pr-7 py-1.5 rounded-lg text-xs bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-emerald)]"
+                        />
+                        {glossaryPeekQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setGlossaryPeekQuery('')}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                            aria-label="Clear glossary lookup"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-[var(--text-muted)] shrink-0">
+                        Click any dotted term in text, or search all {GLOSSARY_ENTRIES.length} entries
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-0.5">
+                      {filteredPeekGlossary.map((entry) => (
+                        <div
+                          key={entry.id}
+                          className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 space-y-1 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-[var(--text-primary)]">
+                              {entry.term}
+                            </span>
+                            <span className="text-[10px] font-mono text-[var(--accent-cyan)]">
+                              {entry.shortLabel ?? entry.category}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                            {entry.plainEnglish}
+                          </p>
+                        </div>
+                      ))}
+                      {filteredPeekGlossary.length === 0 && (
+                        <div className="col-span-full text-xs text-[var(--text-muted)] py-3 text-center">
+                          No matching term found for &ldquo;{glossaryPeekQuery}&rdquo;.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <header className="space-y-3.5">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                  <span
+                    className={`px-2 py-0.5 rounded-md font-semibold uppercase tracking-wider ${
+                      activeLesson.track === 'sq5' ? 'badge-cyan' : 'badge-emerald'
+                    }`}
+                  >
+                    {activeLesson.track === 'sq5' ? 'SQ-5 Master' : 'Live Sound'} · Lesson{' '}
+                    {activeLesson.order}
+                  </span>
+
+                  <span
+                    className={`px-2 py-0.5 rounded-md font-semibold ${getLevelBadgeClass(
+                      activeLesson.level,
+                    )}`}
+                  >
+                    {activeLesson.level}
+                  </span>
+
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[var(--text-muted)]">
+                    <Clock className="w-3 h-3" />
+                    {activeLesson.estimatedMinutes} min
+                  </span>
+
+                  {savedQuiz && (
+                    <span className="px-2 py-0.5 rounded-md badge-amber font-semibold">
+                      Quiz {savedQuiz.score}/{savedQuiz.total}
+                    </span>
+                  )}
+
+                  {isCompleted && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md badge-emerald font-semibold">
+                      <CheckCircle2 className="w-3 h-3" /> Completed
+                    </span>
+                  )}
+                </div>
+
+                <div className="space-y-2">
                   <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] leading-tight">
                     {renderKaraoke('title', activeLesson.title)}
                   </h1>
@@ -1798,206 +1869,7 @@ export function CurriculumView({
                     {renderKaraoke('subtitle', activeLesson.subtitle)}
                   </p>
                 </div>
-
-                {activeLesson.summaryCard && (
-                  <div className="rounded-xl p-4 sm:p-5 callout-cyan space-y-2.5">
-                    <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider">
-                      <Sparkles className="w-4 h-4 shrink-0" />
-                      <span>{renderKaraoke('summary-title', activeLesson.summaryCard.title)}</span>
-                    </div>
-                    <ul className="space-y-1.5 text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
-                      {activeLesson.summaryCard.points.map((point, pIdx) => (
-                        <li key={point} className="flex items-start gap-2">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] mt-2 shrink-0" />
-                          <span>{renderKaraoke(`summary-pt-${pIdx}`, point)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                <div className="no-print rounded-xl border border-[var(--emerald-border)] bg-[var(--emerald-bg)]/50 p-3.5 sm:p-4 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="flex items-start sm:items-center gap-2.5 text-xs text-[var(--text-primary)]">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider badge-emerald shrink-0">
-                        <BookOpen className="w-3 h-3" />
-                        Interactive Glossary
-                      </span>
-                      <span className="text-[var(--text-secondary)] leading-snug">
-                        Click any dotted-underlined term in the text below (like{' '}
-                        <code className="font-mono text-[var(--text-primary)]">PAFL</code>,{' '}
-                        <code className="font-mono text-[var(--text-primary)]">SLink</code>, or{' '}
-                        <code className="font-mono text-[var(--text-primary)]">HPF</code>) for an
-                        instant plain-English definition.
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setGlossaryPeekOpen((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--emerald-border)] text-[var(--emerald-text)] hover:border-[var(--accent-emerald)] transition-colors shrink-0 self-start sm:self-auto"
-                    >
-                      <BookOpen className="w-3.5 h-3.5" />
-                      <span>{glossaryPeekOpen ? 'Hide Quick Lookup' : 'Quick Glossary Lookup'}</span>
-                    </button>
-                  </div>
-
-                  {glossaryPeekOpen && (
-                    <div className="pt-2.5 border-t border-[var(--emerald-border)] space-y-2.5">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="relative flex-1">
-                          <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          <input
-                            type="text"
-                            value={glossaryPeekQuery}
-                            onChange={(e) => setGlossaryPeekQuery(e.target.value)}
-                            placeholder="Lookup any button or term (SEL, PAFL, Gain, Aux, XLR)..."
-                            className="w-full pl-8 pr-7 py-1.5 rounded-lg text-xs bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-emerald)]"
-                          />
-                          {glossaryPeekQuery && (
-                            <button
-                              type="button"
-                              onClick={() => setGlossaryPeekQuery('')}
-                              className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                              aria-label="Clear glossary lookup"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                        <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-                          Full {GLOSSARY_ENTRIES.length}-term directory in{' '}
-                          <strong className="text-[var(--text-secondary)]">Booth Tools</strong>
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-0.5">
-                        {filteredPeekGlossary.map((entry) => (
-                          <div
-                            key={entry.id}
-                            className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 space-y-1 text-xs"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-[var(--text-primary)]">
-                                {entry.term}
-                              </span>
-                              <span className="text-[10px] font-mono text-[var(--accent-cyan)]">
-                                {entry.shortLabel ?? entry.category}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                              {entry.plainEnglish}
-                            </p>
-                          </div>
-                        ))}
-                        {filteredPeekGlossary.length === 0 && (
-                          <div className="col-span-full text-xs text-[var(--text-muted)] py-3 text-center">
-                            No matching term found for &ldquo;{glossaryPeekQuery}&rdquo;.
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {activeLesson.learningObjectives.length > 0 && (
-                  <div className="panel-card rounded-xl p-5 space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
-                      <Target className="w-4 h-4" />
-                      <span>What You&apos;ll Master</span>
-                    </div>
-                    <ul className="space-y-2.5">
-                      {activeLesson.learningObjectives.map((obj) => (
-                        <li
-                          key={obj}
-                          className="flex items-start gap-2.5 text-sm text-[var(--text-primary)] leading-relaxed"
-                        >
-                          <span className="w-5 h-5 rounded-full badge-emerald flex items-center justify-center shrink-0 mt-0.5">
-                            <Check className="w-3 h-3" />
-                          </span>
-                          <span>{obj}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
               </header>
-
-              <nav
-                className="no-print flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]"
-                aria-label="Lesson modality quick-jump"
-              >
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] mr-1">
-                  Jump:
-                </span>
-                {canPlayLessonAudio && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      document
-                        .getElementById('lesson-audio')
-                        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      if (ttsStatusRef.current === 'idle') {
-                        handleTtsPlayPause();
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)] transition-colors"
-                  >
-                    <Headphones className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
-                    <span>Listen</span>
-                  </button>
-                )}
-                {activeLesson.diagram && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      document
-                        .getElementById('lesson-visual')
-                        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                    }
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-emerald)] transition-colors"
-                  >
-                    <Eye className="w-3.5 h-3.5 text-[var(--accent-emerald)]" />
-                    <span>Visual</span>
-                  </button>
-                )}
-                {activeLesson.relatedMissionId && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onLaunchMission(activeLesson.relatedMissionId!, {
-                        id: activeLesson.id,
-                        title: activeLesson.title,
-                        track: activeLesson.track,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold badge-cyan hover:brightness-110 transition-all"
-                  >
-                    <Sliders className="w-3.5 h-3.5" />
-                    <span>Practice Lab</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    document
-                      .getElementById('lesson-notes')
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                  }
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-amber)] transition-colors"
-                >
-                  <FileText className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
-                  <span>My Notes</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)] transition-colors"
-                >
-                  <Printer className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                  <span>Print Sheet</span>
-                </button>
-              </nav>
 
               {canPlayLessonAudio && (
                 <div
@@ -2191,8 +2063,7 @@ export function CurriculumView({
                             const isCurrent =
                               idx === activeChapterIndex &&
                               (ttsStatus !== 'idle' || audioStarted || audioCurrentTime > 0);
-                            const pillLabel =
-                              chapter.shortLabel ?? (idx === 0 ? 'Overview' : String(idx));
+                            const pillLabel = idx === 0 ? 'Overview' : String(idx);
                             return (
                               <button
                                 key={`${chapter.startSec}-${chapter.label}`}
@@ -2274,24 +2145,86 @@ export function CurriculumView({
                 </div>
               )}
 
-              {activeLesson.diagram && (
-                <div id="lesson-visual" className="scroll-mt-24 space-y-3">
-                  {activeLesson.diagramTip && (
-                    <div className="no-print rounded-xl p-4 callout-amber flex items-start gap-3">
-                      <MousePointerClick className="w-4 h-4 shrink-0 mt-0.5" />
-                      <div className="space-y-0.5 text-xs sm:text-sm leading-relaxed">
-                        <div className="text-[10px] font-mono font-bold uppercase tracking-wider">
-                          Try This Right Now
+              {(activeLesson.summaryCard || activeLesson.learningObjectives.length > 0) && (
+                <div className="space-y-2 pb-2 border-b border-[var(--border-subtle)]">
+                  {activeLesson.summaryCard && (
+                    <details
+                      open={summaryOpen}
+                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 group"
+                    >
+                      <summary
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setSummaryOpen((v) => !v);
+                        }}
+                        className="cursor-pointer select-none list-none flex items-center justify-between gap-2 px-4 py-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Sparkles className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0" />
+                          <span>Quick summary</span>
+                        </span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform ${
+                            summaryOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </summary>
+                      <div className="px-4 pb-3.5 pt-1 space-y-2 border-t border-[var(--border-subtle)]/70">
+                        <div className="text-xs font-mono font-semibold text-[var(--accent-cyan)]">
+                          {renderKaraoke('summary-title', activeLesson.summaryCard.title)}
                         </div>
-                        <p className="text-[var(--text-primary)]">{activeLesson.diagramTip}</p>
+                        <ul className="space-y-1.5 text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
+                          {activeLesson.summaryCard.points.map((point, pIdx) => (
+                            <li key={point} className="flex items-start gap-2">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] mt-2 shrink-0" />
+                              <span>{renderKaraoke(`summary-pt-${pIdx}`, point)}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-                    </div>
+                    </details>
+                  )}
+
+                  {activeLesson.learningObjectives.length > 0 && (
+                    <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 group">
+                      <summary className="cursor-pointer select-none list-none flex items-center justify-between gap-2 px-4 py-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+                        <span className="inline-flex items-center gap-2">
+                          <Target className="w-3.5 h-3.5 text-[var(--accent-emerald)] shrink-0" />
+                          <span>What you&apos;ll master ({activeLesson.learningObjectives.length})</span>
+                        </span>
+                        <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] transition-transform group-open:rotate-180" />
+                      </summary>
+                      <ul className="px-4 pb-3.5 pt-2 space-y-2 border-t border-[var(--border-subtle)]/70">
+                        {activeLesson.learningObjectives.map((obj) => (
+                          <li
+                            key={obj}
+                            className="flex items-start gap-2.5 text-sm text-[var(--text-primary)] leading-relaxed"
+                          >
+                            <span className="w-4 h-4 rounded-full badge-emerald flex items-center justify-center shrink-0 mt-1">
+                              <Check className="w-2.5 h-2.5" />
+                            </span>
+                            <span>{obj}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              )}
+
+              {activeLesson.diagram && (
+                <div id="lesson-visual" className="scroll-mt-24 space-y-2">
+                  {activeLesson.diagramTip && (
+                    <p className="no-print flex items-center gap-1.5 text-xs text-[var(--text-muted)] px-1">
+                      <MousePointerClick className="w-3.5 h-3.5 text-[var(--accent-amber)] shrink-0" />
+                      <span>{activeLesson.diagramTip}</span>
+                    </p>
                   )}
                   <InteractiveDiagrams kind={activeLesson.diagram} />
                 </div>
               )}
 
-              <div className="space-y-10">
+              <div className="space-y-12">
                 {activeLesson.sections.map((section, sIdx) => {
                   return (
                     <article key={section.heading} className="space-y-5">
@@ -2422,10 +2355,10 @@ export function CurriculumView({
 
                       <div className="space-y-3">
                         {section.sq5Tip && (
-                          <div className="rounded-r-xl rounded-l-sm border border-[var(--border-subtle)] border-l-4 border-l-[var(--accent-cyan)] bg-[var(--accent-cyan)]/6 px-4 py-3.5 flex items-start gap-3">
-                            <Sparkles className="w-4 h-4 text-[var(--accent-cyan)] shrink-0 mt-1" />
+                          <div className="rounded-r-lg border-l-2 border-l-[var(--accent-cyan)] bg-[var(--accent-cyan)]/[0.04] px-4 py-3 flex items-start gap-2.5">
+                            <Sparkles className="w-4 h-4 text-[var(--accent-cyan)] shrink-0 mt-0.5" />
                             <div className="text-sm leading-relaxed space-y-0.5">
-                              <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
+                              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-cyan)]">
                                 SQ-5 Console Tip
                               </div>
                               <p className="text-[var(--text-primary)]">
@@ -2436,10 +2369,10 @@ export function CurriculumView({
                         )}
 
                         {section.sundayNote && (
-                          <div className="rounded-r-xl rounded-l-sm border border-[var(--border-subtle)] border-l-4 border-l-[var(--accent-emerald)] bg-[var(--accent-emerald)]/6 px-4 py-3.5 flex items-start gap-3">
-                            <Lightbulb className="w-4 h-4 text-[var(--accent-emerald)] shrink-0 mt-1" />
+                          <div className="rounded-r-lg border-l-2 border-l-[var(--accent-emerald)] bg-[var(--accent-emerald)]/[0.04] px-4 py-3 flex items-start gap-2.5">
+                            <Lightbulb className="w-4 h-4 text-[var(--accent-emerald)] shrink-0 mt-0.5" />
                             <div className="text-sm leading-relaxed space-y-0.5">
-                              <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent-emerald)]">
+                              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-emerald)]">
                                 Sunday Practice Note
                               </div>
                               <p className="text-[var(--text-primary)]">
@@ -2450,10 +2383,10 @@ export function CurriculumView({
                         )}
 
                         {section.commonMistake && (
-                          <div className="rounded-r-xl rounded-l-sm border border-[var(--border-subtle)] border-l-4 border-l-[var(--accent-amber)] bg-[var(--accent-amber)]/6 px-4 py-3.5 flex items-start gap-3">
-                            <AlertCircle className="w-4 h-4 text-[var(--accent-amber)] shrink-0 mt-1" />
+                          <div className="rounded-r-lg border-l-2 border-l-[var(--accent-amber)] bg-[var(--accent-amber)]/[0.04] px-4 py-3 flex items-start gap-2.5">
+                            <AlertCircle className="w-4 h-4 text-[var(--accent-amber)] shrink-0 mt-0.5" />
                             <div className="text-sm leading-relaxed space-y-0.5">
-                              <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent-amber)]">
+                              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-amber)]">
                                 Common Mistake to Avoid
                               </div>
                               <p className="text-[var(--text-primary)]">
@@ -2578,24 +2511,27 @@ export function CurriculumView({
               {activeLesson.quiz.length > 0 && (
                 <>
                   {activeLesson.learningObjectives.length > 0 && (
-                    <section className="no-print rounded-2xl p-5 callout-emerald space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                    <details className="no-print rounded-2xl border border-[var(--emerald-border)] bg-[var(--emerald-bg)]/35 group">
+                      <summary className="cursor-pointer select-none list-none px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
                         <div className="space-y-0.5">
                           <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--emerald-text)]">
                             Optional Self-Check
                           </div>
-                          <h2 className="text-sm sm:text-base font-semibold text-[var(--text-primary)]">
+                          <span className="text-sm font-semibold text-[var(--text-primary)]">
                             Can you explain this in one sentence? (Optional warm-up)
-                          </h2>
+                          </span>
                         </div>
-                        <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[var(--bg-surface)] border border-[var(--emerald-border)] text-[var(--emerald-text)]">
-                          {checkedObjectives.length === activeLesson.learningObjectives.length
-                            ? 'Ready if you want the quiz'
-                            : `${checkedObjectives.length}/${activeLesson.learningObjectives.length} checked`}
-                        </span>
-                      </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[var(--bg-surface)] border border-[var(--emerald-border)] text-[var(--emerald-text)]">
+                            {checkedObjectives.length === activeLesson.learningObjectives.length
+                              ? 'Ready if you want the quiz'
+                              : `${checkedObjectives.length}/${activeLesson.learningObjectives.length} checked`}
+                          </span>
+                          <ChevronDown className="w-4 h-4 text-[var(--text-muted)] transition-transform group-open:rotate-180" />
+                        </div>
+                      </summary>
 
-                      <ul className="space-y-2">
+                      <ul className="px-5 pb-5 pt-2 space-y-2 border-t border-[var(--emerald-border)]/60">
                         {activeLesson.learningObjectives.map((obj, idx) => {
                           const checked = checkedObjectives.includes(idx);
                           return (
@@ -2626,7 +2562,7 @@ export function CurriculumView({
                           );
                         })}
                       </ul>
-                    </section>
+                    </details>
                   )}
 
                   <section className="panel-card rounded-2xl p-6 space-y-6">

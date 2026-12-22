@@ -1,4 +1,4 @@
-import { useEffect, type Dispatch } from 'react';
+import { useEffect, useRef, useState, type Dispatch } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -16,7 +16,7 @@ import {
   Lightbulb,
   Navigation,
   RotateCcw,
-  Sliders,
+  SlidersHorizontal,
   Sparkles,
   Target,
   X,
@@ -144,13 +144,13 @@ export function TourAndMissionBar({
   groupedMissions,
   activeMissionId,
   activeMission,
-  activeMissionGroupItem,
+  activeMissionGroupItem: _activeMissionGroupItem,
   stepResults,
   activeStep,
   activeStepNumber,
   ioSubTab,
   onNavigateToGuideTarget,
-  completedStepsCount,
+  completedStepsCount: _completedStepsCount,
   allStepsDone,
   nextMission,
   missionExpanded,
@@ -176,6 +176,41 @@ export function TourAndMissionBar({
 }: TourAndMissionBarProps) {
   const { progress, setBeginnerLabels, setGuidedMode } = useProgress();
   const currentTourSpec = TOUR_ZONES.find((z) => z.id === activeTourZone) ?? TOUR_ZONES[0];
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [stepDetailsOpen, setStepDetailsOpen] = useState(false);
+  const optionsRef = useRef<HTMLDivElement | null>(null);
+  const lastMissionIdRef = useRef<string | null>(activeMissionId);
+
+  if (activeMissionId) {
+    lastMissionIdRef.current = activeMissionId;
+  }
+
+  useEffect(() => {
+    setStepDetailsOpen(false);
+  }, [activeMissionId]);
+
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (optionsRef.current && !optionsRef.current.contains(e.target as Node)) {
+        setOptionsOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOptionsOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [optionsOpen]);
+
+  const anyOptionActive = progress.guidedMode || labFirstMode || progress.beginnerLabels;
+  const isInLabsMode = activeMission !== null;
 
   const sequentialMissions = [
     ...groupedMissions.starter,
@@ -228,29 +263,15 @@ export function TourAndMissionBar({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [tourOpen, onSetTourOpen]);
 
-  const tierBadgeText = (item: GroupedMissionItem) => {
-    switch (item.tier) {
-      case 'starter':
-        return `Start Here ${item.tierNumber}`;
-      case 'core':
-        return `Core Lab ${item.tierNumber}`;
-      case 'transition':
-        return `Transition ${item.tierNumber}`;
-      case 'puzzle':
-        return `Diagnostic ${item.tierNumber}`;
-    }
-  };
-
-  const tierBadgeClass = (item: GroupedMissionItem) => {
-    switch (item.tier) {
-      case 'starter':
-        return 'bg-emerald-500/20 text-[var(--accent-emerald)] border border-emerald-500/35';
-      case 'core':
-        return 'bg-cyan-500/20 text-[var(--accent-cyan)] border border-cyan-500/30';
-      case 'transition':
-        return 'bg-amber-500/20 text-[var(--accent-amber)] border border-amber-500/35';
-      case 'puzzle':
-        return 'bg-rose-500/20 text-rose-400 border border-rose-500/30';
+  const handleEnterLabsMode = () => {
+    if (isInLabsMode) return;
+    const targetId =
+      lastMissionIdRef.current ??
+      nextUnfinishedItem?.mission.id ??
+      sequentialMissions[0]?.mission.id ??
+      null;
+    if (targetId) {
+      onLoadMission(targetId);
     }
   };
 
@@ -290,210 +311,281 @@ export function TourAndMissionBar({
   };
 
   return (
-    <div className="space-y-3">
-      <section className="console-surface rounded-xl overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 bg-[var(--bg-elevated)]/60 border-b border-[var(--border-subtle)]">
-          <div className="flex items-center gap-2.5 min-w-0">
+    <div className="space-y-2">
+      <section className="console-surface rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5">
+          {/* Left: Return to Lesson + Mode Toggle + Active Mission Select */}
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            {returnLessonTitle && onReturnToLesson && (
+              <button
+                type="button"
+                onClick={onReturnToLesson}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border bg-emerald-500/15 border-emerald-500/40 text-[var(--accent-emerald)] hover:bg-emerald-500/25 transition-colors cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span className="max-w-[140px] truncate">{returnLessonTitle}</span>
+              </button>
+            )}
+
+            <div
+              role="group"
+              aria-label="Simulator mode"
+              className="inline-flex items-center p-0.5 rounded-lg console-elevated shrink-0"
+            >
+              <button
+                type="button"
+                onClick={() => onLoadMission(null)}
+                aria-pressed={!isInLabsMode}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                  !isInLabsMode
+                    ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Sandbox
+              </button>
+              <button
+                type="button"
+                onClick={handleEnterLabsMode}
+                aria-pressed={isInLabsMode}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                  isInLabsMode
+                    ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Labs
+              </button>
+            </div>
+
+            {isInLabsMode && (
+              <select
+                value={activeMissionId ?? 'sandbox'}
+                onChange={(e) => onLoadMission(e.target.value === 'sandbox' ? null : e.target.value)}
+                aria-label="Select SQ-5 lab mission"
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold console-elevated text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-cyan)] max-w-[260px] sm:max-w-[320px] truncate"
+              >
+                <option value="sandbox">Free-Play Sandbox</option>
+                <optgroup label={`Start Here (${groupedMissions.starter.length})`}>
+                  {groupedMissions.starter.map(({ mission, pillLabel }) => (
+                    <option key={mission.id} value={mission.id}>
+                      {progress.completedMissions.includes(mission.id) ? '✓ ' : ''}
+                      {pillLabel}: {mission.title}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={`Core Labs (${groupedMissions.core.length})`}>
+                  {groupedMissions.core.map(({ mission, pillLabel }) => (
+                    <option key={mission.id} value={mission.id}>
+                      {progress.completedMissions.includes(mission.id) ? '✓ ' : ''}
+                      {pillLabel}: {mission.title} ({mission.difficulty})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={`Transition (${groupedMissions.transition.length})`}>
+                  {groupedMissions.transition.map(({ mission, pillLabel }) => (
+                    <option key={mission.id} value={mission.id}>
+                      {progress.completedMissions.includes(mission.id) ? '✓ ' : ''}
+                      {pillLabel}: {mission.title} ({mission.difficulty})
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={`Diagnostics (${groupedMissions.puzzle.length})`}>
+                  {groupedMissions.puzzle.map(({ mission, pillLabel }) => (
+                    <option key={mission.id} value={mission.id}>
+                      {progress.completedMissions.includes(mission.id) ? '✓ ' : ''}
+                      {pillLabel}: {mission.title} ({mission.difficulty})
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            )}
+          </div>
+
+          {/* Right: Tour + Options popover + Browse Labs */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onSetTourOpen(!tourOpen)}
+              aria-pressed={tourOpen}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                tourOpen
+                  ? 'bg-amber-400 text-slate-950 border-amber-200'
+                  : 'console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>Tour</span>
+            </button>
+
+            <div className="relative" ref={optionsRef}>
+              <button
+                type="button"
+                onClick={() => setOptionsOpen((v) => !v)}
+                aria-expanded={optionsOpen}
+                aria-haspopup="menu"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                  optionsOpen
+                    ? 'bg-cyan-500/20 border-cyan-400/50 text-[var(--accent-cyan)]'
+                    : 'console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Options</span>
+                {anyOptionActive && (
+                  <span
+                    aria-label="Helper options active"
+                    className="w-1.5 h-1.5 rounded-full bg-cyan-400"
+                  />
+                )}
+              </button>
+
+              {optionsOpen && (
+                <div
+                  role="menu"
+                  aria-label="Simulator options"
+                  className="absolute right-0 mt-1.5 w-56 rounded-xl console-surface border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl p-1.5 z-40 space-y-0.5"
+                >
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={progress.guidedMode}
+                    onClick={() => setGuidedMode(!progress.guidedMode)}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Target className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+                      Guide Me
+                    </span>
+                    <span
+                      className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                        progress.guidedMode
+                          ? 'bg-cyan-500/20 text-[var(--accent-cyan)]'
+                          : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {progress.guidedMode ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={labFirstMode}
+                    onClick={onToggleLabFirstMode}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Zap className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
+                      Lab-First
+                    </span>
+                    <span
+                      className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                        labFirstMode
+                          ? 'bg-amber-500/20 text-[var(--accent-amber)]'
+                          : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {labFirstMode ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={progress.beginnerLabels}
+                    onClick={() => setBeginnerLabels(!progress.beginnerLabels)}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Eye className="w-3.5 h-3.5 text-[var(--accent-emerald)]" />
+                      Beginner Labels
+                    </span>
+                    <span
+                      className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                        progress.beginnerLabels
+                          ? 'bg-emerald-500/20 text-[var(--accent-emerald)]'
+                          : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {progress.beginnerLabels ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+
+                  <div className="my-1 border-t border-[var(--border-subtle)]" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onLoadMission(activeMissionId);
+                      setOptionsOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    {activeMission ? 'Reset Lab' : 'Reset Console'}
+                  </button>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={onToggleMissionExpanded}
               aria-expanded={missionExpanded}
               aria-controls="sq5-mission-body"
-              aria-label={missionExpanded ? 'Collapse lab mission strip' : 'Expand lab mission strip'}
-              className="p-1 rounded-md console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              {missionExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </button>
-            <Sliders className="w-4 h-4 text-[var(--accent-cyan)] shrink-0" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold text-[var(--text-primary)] truncate">
-                  {activeMission ? activeMission.title : 'SQ-5 Free-Play Sandbox'}
-                </span>
-                {activeMission && activeMissionGroupItem && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${tierBadgeClass(activeMissionGroupItem)}`}
-                  >
-                    {tierBadgeText(activeMissionGroupItem)}
-                  </span>
-                )}
-                {activeMission && (
-                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                    {completedStepsCount}/{stepResults.length} steps
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {returnLessonTitle && onReturnToLesson && (
-              <button
-                type="button"
-                onClick={onReturnToLesson}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border bg-emerald-500/15 border-emerald-500/45 text-[var(--accent-emerald)] hover:bg-emerald-500/25 transition-colors cursor-pointer"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span className="max-w-[180px] truncate">Back to: {returnLessonTitle}</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => onSetTourOpen(!tourOpen)}
-              aria-pressed={tourOpen}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                tourOpen
-                  ? 'bg-amber-400 text-slate-950 border-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.45)]'
-                  : 'bg-cyan-500/15 border-cyan-500/45 text-[var(--accent-cyan)] hover:bg-cyan-500/25'
-              }`}
-            >
-              <Compass className="w-3.5 h-3.5" />
-              <span>Console Tour (9 Zones)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setGuidedMode(!progress.guidedMode)}
-              aria-pressed={progress.guidedMode}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                progress.guidedMode
-                  ? 'bg-cyan-500/20 border-cyan-400/60 text-[var(--accent-cyan)]'
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                missionExpanded
+                  ? 'bg-cyan-500/20 border-cyan-400/50 text-[var(--accent-cyan)]'
                   : 'console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Target className="w-3.5 h-3.5" />
-              <span>Guide Me: {progress.guidedMode ? 'ON' : 'OFF'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleLabFirstMode}
-              aria-pressed={labFirstMode}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                labFirstMode
-                  ? 'bg-amber-500/20 border-amber-400/60 text-[var(--accent-amber)]'
-                  : 'console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Zap className="w-3.5 h-3.5" />
-              <span>Lab-First Mode</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setBeginnerLabels(!progress.beginnerLabels)}
-              aria-pressed={progress.beginnerLabels}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                progress.beginnerLabels
-                  ? 'bg-emerald-500/15 border-emerald-500/45 text-[var(--accent-emerald)]'
-                  : 'console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>Beginner Labels: {progress.beginnerLabels ? 'ON' : 'OFF'}</span>
-            </button>
-
-            <select
-              value={activeMissionId ?? 'sandbox'}
-              onChange={(e) => onLoadMission(e.target.value === 'sandbox' ? null : e.target.value)}
-              aria-label="Select SQ-5 lab mission"
-              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold console-elevated text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-cyan)] max-w-[260px]"
-            >
-              <option value="sandbox">Free-Play Sandbox (All Controls Open)</option>
-              <optgroup label={`Start Here (${groupedMissions.starter.length})`}>
-                {groupedMissions.starter.map(({ mission, pillLabel }) => (
-                  <option key={mission.id} value={mission.id}>
-                    {progress.completedMissions.includes(mission.id) ? '✓ ' : ''}
-                    {pillLabel}: {mission.title}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label={`Core Labs (${groupedMissions.core.length})`}>
-                {groupedMissions.core.map(({ mission, pillLabel }) => (
-                  <option key={mission.id} value={mission.id}>
-                    {progress.completedMissions.includes(mission.id) ? '✓ ' : ''}
-                    {pillLabel}: {mission.title} ({mission.difficulty})
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label={`Transition (${groupedMissions.transition.length})`}>
-                {groupedMissions.transition.map(({ mission, pillLabel }) => (
-                  <option key={mission.id} value={mission.id}>
-                    {progress.completedMissions.includes(mission.id) ? '✓ ' : ''}
-                    {pillLabel}: {mission.title} ({mission.difficulty})
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label={`Diagnostics (${groupedMissions.puzzle.length})`}>
-                {groupedMissions.puzzle.map(({ mission, pillLabel }) => (
-                  <option key={mission.id} value={mission.id}>
-                    {progress.completedMissions.includes(mission.id) ? '✓ ' : ''}
-                    {pillLabel}: {mission.title} ({mission.difficulty})
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-
-            {activeMission && (
-              <button
-                type="button"
-                onClick={onToggleHints}
-                aria-pressed={showHints}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                  showHints
-                    ? 'bg-amber-500/20 border-amber-500/50 text-[var(--accent-amber)]'
-                    : 'console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <HelpCircle className="w-3.5 h-3.5" />
-                {showHints ? 'Hide Hints' : 'Hints'}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => onLoadMission(activeMissionId)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              {activeMission ? 'Reset Lab' : 'Reset Console'}
+              <span>Browse Labs</span>
+              {missionExpanded ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
             </button>
           </div>
         </div>
 
         {missionExpanded && (
-          <div id="sq5-mission-body" className="p-3.5 space-y-3">
+          <div
+            id="sq5-mission-body"
+            className="px-3 py-2.5 border-t border-[var(--border-subtle)] space-y-2"
+          >
             {labFirstMode ? (
-              <div className="rounded-lg bg-[var(--bg-elevated)]/75 border border-amber-500/35 p-3 space-y-2.5">
+              <div className="rounded-lg bg-[var(--bg-elevated)]/75 border border-amber-500/35 p-2.5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <Zap className="w-4 h-4 text-[var(--accent-amber)] shrink-0" />
+                    <Zap className="w-3.5 h-3.5 text-[var(--accent-amber)] shrink-0" />
                     <span className="text-xs font-bold text-[var(--text-primary)]">
-                      Learn by Doing · Lab-First Mastery Rail
+                      Lab-First Mastery Rail
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-[11px] font-mono font-bold text-[var(--accent-amber)]">
-                      {masteryPercent}% complete ({masteryDoneCount}/{sequentialMissions.length})
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-[10px] font-mono font-bold text-[var(--accent-amber)]">
+                      {masteryPercent}% ({masteryDoneCount}/{sequentialMissions.length})
                     </span>
                   </div>
                   {nextUnfinishedItem ? (
                     <button
                       type="button"
                       onClick={() => onLoadMission(nextUnfinishedItem.mission.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-400 text-slate-950 text-xs font-bold hover:brightness-110 cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-400 text-slate-950 text-[11px] font-bold hover:brightness-110 cursor-pointer shrink-0"
                     >
-                      <span>Next Unfinished Lab</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <span>Next Unfinished</span>
+                      <ArrowRight className="w-3 h-3" />
                     </button>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-500/20 border border-emerald-500/45 text-xs font-bold text-[var(--accent-emerald)] shrink-0">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/45 text-[11px] font-bold text-[var(--accent-emerald)] shrink-0">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      All Labs Complete!
+                      All Labs Complete
                     </span>
                   )}
                 </div>
 
-                <div className="h-1.5 w-full rounded-full bg-slate-900/70 border border-[var(--border-subtle)] overflow-hidden">
+                <div className="h-1 w-full rounded-full bg-slate-900/70 border border-[var(--border-subtle)] overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-amber-400 transition-all"
                     style={{ width: `${masteryPercent}%` }}
@@ -531,14 +623,14 @@ export function TourAndMissionBar({
 
                 <div className="inline-flex flex-wrap items-center gap-1 pl-1.5 border-l border-[var(--border-subtle)]">
                   <span className="text-[10px] font-mono font-bold uppercase tracking-wide text-[var(--accent-emerald)] mr-0.5">
-                    Start Here ({groupedMissions.starter.length}):
+                    Start ({groupedMissions.starter.length}):
                   </span>
                   {groupedMissions.starter.map(renderMissionPill)}
                 </div>
 
                 <div className="inline-flex flex-wrap items-center gap-1 pl-1.5 border-l border-[var(--border-subtle)]">
                   <span className="text-[10px] font-mono font-bold uppercase tracking-wide text-[var(--accent-cyan)] mr-0.5">
-                    Core Labs ({groupedMissions.core.length}):
+                    Core ({groupedMissions.core.length}):
                   </span>
                   {groupedMissions.core.map(renderMissionPill)}
                 </div>
@@ -557,68 +649,6 @@ export function TourAndMissionBar({
                   {groupedMissions.puzzle.map(renderMissionPill)}
                 </div>
               </div>
-            )}
-
-            {activeMission ? (
-              <div className="space-y-2.5">
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{activeMission.brief}</p>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2">
-                  {stepResults.map(({ step, done }, idx) => (
-                    <div
-                      key={step.id}
-                      className={`rounded-lg px-3 py-2 border text-xs transition-all ${
-                        done
-                          ? 'bg-emerald-500/15 border-emerald-500/45 text-[var(--text-primary)]'
-                          : 'bg-[var(--bg-elevated)]/70 border-[var(--border-subtle)] text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      <div className="flex items-start gap-2">
-                        {done ? (
-                          <CheckCircle2 className="w-4 h-4 text-[var(--accent-emerald)] shrink-0 mt-0.5" />
-                        ) : (
-                          <Circle className="w-4 h-4 text-[var(--text-muted)] shrink-0 mt-0.5" />
-                        )}
-                        <div>
-                          <div className={done ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-primary)]'}>
-                            {idx + 1}. {step.instruction}
-                          </div>
-                          {showHints && !done && (
-                            <div className="text-[11px] text-[var(--accent-amber)] mt-1">
-                              Hint: {step.hint}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {allStepsDone && (
-                  <div className="rounded-lg p-3 bg-emerald-500/15 border border-emerald-500/45 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-start gap-2 text-xs text-[var(--text-primary)]">
-                      <Sparkles className="w-4 h-4 text-[var(--accent-emerald)] shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-bold text-[var(--accent-emerald)] mr-1">Lab Passed!</span>
-                        {activeMission.completionNote}
-                      </div>
-                    </div>
-                    {nextMission && (
-                      <button
-                        type="button"
-                        onClick={() => onLoadMission(nextMission.id)}
-                        className="px-3 py-1.5 rounded-md bg-emerald-500 text-slate-950 text-xs font-bold shrink-0 hover:brightness-110 cursor-pointer"
-                      >
-                        Next Lab →
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-[var(--text-secondary)]">
-                All SQ-5 hardware controls, Layers A–F, DCAs 1–5, -20 dB Pad, PEQ freq/Q, I/O patching, AMM automixer, 3-tier Scene Protection, SoftKeys SK1–8, and Sends-on-Faders are unlocked for free experimentation.
-              </p>
             )}
           </div>
         )}
@@ -779,64 +809,148 @@ export function TourAndMissionBar({
       {activeMission && activeStep && (
         <section
           aria-label="Next step coach"
-          className="no-print rounded-xl bg-gradient-to-r from-cyan-500/12 via-[var(--bg-surface)] to-amber-500/10 border border-cyan-500/45 px-3.5 py-2.5 shadow-md"
+          className="no-print rounded-xl bg-gradient-to-r from-cyan-500/10 via-[var(--bg-surface)] to-amber-500/8 border border-cyan-500/35 px-3 py-1.5"
         >
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-            <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-400 text-slate-950 text-[10px] font-mono font-black tracking-wide shrink-0">
-                  <Target className="w-3 h-3" />
-                  NEXT STEP ({activeStepNumber} of {stepResults.length})
-                </span>
-                <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">
-                  {stepGuide?.cueText ?? activeStep.instruction}
-                </span>
-              </div>
-              {stepGuide?.whyText && (
-                <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
-                  <strong className="font-semibold text-[var(--accent-cyan)] mr-1">Why:</strong>
-                  {stepGuide.whyText}
-                </p>
-              )}
-              {!stepGuide && showHints && (
-                <p className="text-[11px] text-[var(--accent-amber)] leading-snug">
-                  <strong className="font-semibold mr-1">Hint:</strong>
-                  {activeStep.hint}
-                </p>
-              )}
-              {activeMission.whyThisLab && (
-                <p className="text-[11px] text-[var(--text-muted)] leading-snug">
-                  <strong className="font-semibold text-[var(--text-secondary)] mr-1">
-                    Why this lab:
-                  </strong>
-                  {activeMission.whyThisLab}
-                </p>
-              )}
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-cyan-400 text-slate-950 text-[10px] font-mono font-black tracking-wide shrink-0">
+                Step {activeStepNumber}/{stepResults.length}
+              </span>
+              <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                {stepGuide?.cueText ?? activeStep.instruction}
+              </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               {!progress.guidedMode && (
                 <button
                   type="button"
                   onClick={() => setGuidedMode(true)}
-                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="px-2 py-1 rounded-md text-[11px] font-semibold console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
-                  Show Spotlight
+                  Spotlight
                 </button>
               )}
               {showTakeMeThere && stepGuide && (
                 <button
                   type="button"
                   onClick={() => onNavigateToGuideTarget(stepGuide)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-400 text-slate-950 text-xs font-black hover:brightness-110 transition-all shadow-[0_0_12px_rgba(34,211,238,0.35)] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-cyan-400 text-slate-950 text-[11px] font-black hover:brightness-110 transition-all cursor-pointer"
                 >
-                  <Navigation className="w-3.5 h-3.5" />
+                  <Navigation className="w-3 h-3" />
                   <span>{takeMeThereLabel}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setStepDetailsOpen((v) => !v)}
+                aria-expanded={stepDetailsOpen}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <HelpCircle className="w-3 h-3" />
+                <span>{stepDetailsOpen ? 'Less' : 'Brief'}</span>
+              </button>
             </div>
           </div>
+
+          {stepDetailsOpen && (
+            <div className="mt-2 pt-2 border-t border-[var(--border-subtle)] space-y-2 text-[11px]">
+              <p className="text-[var(--text-secondary)] leading-relaxed">{activeMission.brief}</p>
+
+              {(stepGuide?.whyText || activeMission.whyThisLab) && (
+                <div className="space-y-1">
+                  {stepGuide?.whyText && (
+                    <p className="text-[var(--text-secondary)] leading-snug">
+                      <strong className="font-semibold text-[var(--accent-cyan)] mr-1">Why:</strong>
+                      {stepGuide.whyText}
+                    </p>
+                  )}
+                  {activeMission.whyThisLab && (
+                    <p className="text-[var(--text-muted)] leading-snug">
+                      <strong className="font-semibold text-[var(--text-secondary)] mr-1">
+                        Why this lab:
+                      </strong>
+                      {activeMission.whyThisLab}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <span className="text-[10px] font-mono uppercase tracking-wide text-[var(--text-muted)]">
+                  Checklist ({stepResults.filter((r) => r.done).length}/{stepResults.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={onToggleHints}
+                  aria-pressed={showHints}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors cursor-pointer ${
+                    showHints
+                      ? 'bg-amber-500/20 border-amber-500/50 text-[var(--accent-amber)]'
+                      : 'console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Lightbulb className="w-3 h-3" />
+                  {showHints ? 'Hide Hints' : 'Show Hints'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-1.5">
+                {stepResults.map(({ step, done }, idx) => (
+                  <div
+                    key={step.id}
+                    className={`rounded-lg px-2.5 py-1.5 border text-[11px] transition-all ${
+                      done
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-[var(--text-primary)]'
+                        : 'bg-[var(--bg-elevated)]/70 border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    <div className="flex items-start gap-1.5">
+                      {done ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--accent-emerald)] shrink-0 mt-0.5" />
+                      ) : (
+                        <Circle className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0 mt-0.5" />
+                      )}
+                      <div>
+                        <div className={done ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-primary)]'}>
+                          {idx + 1}. {step.instruction}
+                        </div>
+                        {showHints && !done && (
+                          <div className="text-[10px] text-[var(--accent-amber)] mt-0.5">
+                            Hint: {step.hint}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {activeMission && allStepsDone && (
+        <section
+          aria-label="Lab complete"
+          className="no-print rounded-xl px-3 py-2 bg-emerald-500/15 border border-emerald-500/45 flex flex-wrap items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-2 text-xs text-[var(--text-primary)] min-w-0">
+            <Sparkles className="w-4 h-4 text-[var(--accent-emerald)] shrink-0" />
+            <span className="truncate">
+              <strong className="font-bold text-[var(--accent-emerald)] mr-1">Lab Passed!</strong>
+              {activeMission.completionNote}
+            </span>
+          </div>
+          {nextMission && (
+            <button
+              type="button"
+              onClick={() => onLoadMission(nextMission.id)}
+              className="px-2.5 py-1 rounded-md bg-emerald-500 text-slate-950 text-[11px] font-bold shrink-0 hover:brightness-110 cursor-pointer"
+            >
+              Next Lab →
+            </button>
+          )}
         </section>
       )}
 

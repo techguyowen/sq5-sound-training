@@ -77,6 +77,14 @@ interface FlashcardItem {
 
 type FlashcardDeckFilter = 'all' | 'glossary' | 'frequencies' | 'situations';
 
+type BoothBucketId = 'learn' | 'reference' | 'sunday-prep';
+
+const BOOTH_BUCKETS: { id: BoothBucketId; label: string; icon: typeof ClipboardList }[] = [
+  { id: 'learn', label: 'Learn & Practice', icon: BookOpen },
+  { id: 'reference', label: 'Booth Reference', icon: SlidersHorizontal },
+  { id: 'sunday-prep', label: 'Sunday Prep & Team', icon: ClipboardList },
+];
+
 const GLOSSARY_CATEGORIES: (GlossaryCategory | 'All')[] = [
   'All',
   'SQ-5 Buttons & Screen',
@@ -252,20 +260,34 @@ export function BoothTools({
     onTabChange?.(tab);
   };
 
-  const tabs: { id: BoothTab; label: string; icon: typeof ClipboardList }[] = useMemo(
+  const tabs: {
+    id: BoothTab;
+    label: string;
+    icon: typeof ClipboardList;
+    bucket: BoothBucketId;
+  }[] = useMemo(
     () => [
-      { id: 'glossary', label: `Glossary (${GLOSSARY_ENTRIES.length})`, icon: BookOpen },
-      { id: 'translator', label: `Translator (${TRANSLATOR_ENTRIES.length})`, icon: ArrowLeftRight },
-      { id: 'flashcards', label: `Flashcards (${FLASHCARD_DECK.length})`, icon: Layers },
-      { id: 'ear-lab', label: 'Audio Lab', icon: Headphones },
-      { id: 'checklists', label: 'Sunday Checklists', icon: ClipboardList },
-      { id: 'mic-guide', label: 'Mic & EQ Guide', icon: Mic2 },
-      { id: 'cheat-sheet', label: 'Frequency & Quick Ref', icon: SlidersHorizontal },
-      { id: 'patch-sheet', label: 'Patch Sheet', icon: Table2 },
-      { id: 'mentor-huddles', label: '15-Min Huddles', icon: Users },
+      { id: 'glossary', label: `Glossary (${GLOSSARY_ENTRIES.length})`, icon: BookOpen, bucket: 'learn' },
+      { id: 'flashcards', label: `Flashcards (${FLASHCARD_DECK.length})`, icon: Layers, bucket: 'learn' },
+      { id: 'ear-lab', label: 'Audio Lab', icon: Headphones, bucket: 'learn' },
+      { id: 'translator', label: `Translator (${TRANSLATOR_ENTRIES.length})`, icon: ArrowLeftRight, bucket: 'reference' },
+      { id: 'mic-guide', label: 'Mic & EQ Guide', icon: Mic2, bucket: 'reference' },
+      { id: 'cheat-sheet', label: 'Frequency & Quick Ref', icon: SlidersHorizontal, bucket: 'reference' },
+      { id: 'checklists', label: 'Sunday Checklists', icon: ClipboardList, bucket: 'sunday-prep' },
+      { id: 'patch-sheet', label: 'Patch Sheet', icon: Table2, bucket: 'sunday-prep' },
+      { id: 'mentor-huddles', label: '15-Min Huddles', icon: Users, bucket: 'sunday-prep' },
     ],
     [],
   );
+
+  const activeBucket = tabs.find((t) => t.id === activeTab)?.bucket ?? 'learn';
+  const activeBucketTabs = tabs.filter((t) => t.bucket === activeBucket);
+
+  const switchBucket = (bucket: BoothBucketId) => {
+    if (bucket === activeBucket) return;
+    const firstTab = tabs.find((t) => t.bucket === bucket);
+    if (firstTab) switchTab(firstTab.id);
+  };
 
   useEffect(() => {
     const clearPrintTarget = () => {
@@ -299,10 +321,23 @@ export function BoothTools({
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
-    const idx = tabs.findIndex((t) => t.id === activeTab);
+    const idx = activeBucketTabs.findIndex((t) => t.id === activeTab);
     const nextIdx =
-      e.key === 'ArrowRight' ? (idx + 1) % tabs.length : (idx - 1 + tabs.length) % tabs.length;
-    switchTab(tabs[nextIdx].id);
+      e.key === 'ArrowRight'
+        ? (idx + 1) % activeBucketTabs.length
+        : (idx - 1 + activeBucketTabs.length) % activeBucketTabs.length;
+    switchTab(activeBucketTabs[nextIdx].id);
+  };
+
+  const handleBucketKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const idx = BOOTH_BUCKETS.findIndex((b) => b.id === activeBucket);
+    const nextIdx =
+      e.key === 'ArrowRight'
+        ? (idx + 1) % BOOTH_BUCKETS.length
+        : (idx - 1 + BOOTH_BUCKETS.length) % BOOTH_BUCKETS.length;
+    switchBucket(BOOTH_BUCKETS[nextIdx].id);
   };
 
   const checkedCount = CHECKLIST_ITEMS.filter((item) => progress.checkedItems[item.id]).length;
@@ -468,48 +503,76 @@ export function BoothTools({
 
   return (
     <div className="space-y-5">
-      <div className="no-print space-y-4">
+      <div className="no-print space-y-3">
         <div>
           <h1 className="text-2xl font-bold text-[var(--text-primary)] flex items-center gap-2.5">
             <ClipboardList className="w-6 h-6 text-[var(--accent-cyan)]" />
             Booth Reference &amp; Sunday Tools
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Built for Sunday morning reality: plain-English glossary, console translator,
-            spaced-repetition flashcards, interactive audio listening lab, printable checklists,
-            mic/EQ guides, and editable I/O patch sheet.
+            Quick-access learning tools, booth references, and Sunday prep sheets.
           </p>
         </div>
 
-        <div
-          className="flex flex-wrap gap-2"
-          role="tablist"
-          aria-label="Booth tool sections"
-          onKeyDown={handleTabKeyDown}
-        >
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                id={`tab-${tab.id}`}
-                aria-selected={active}
-                aria-controls={`panel-${tab.id}`}
-                onClick={() => switchTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-all ${
-                  active
-                    ? 'badge-cyan'
-                    : 'panel-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+        <div className="space-y-2">
+          <div
+            className="flex flex-wrap gap-2"
+            role="group"
+            aria-label="Booth tool categories"
+            onKeyDown={handleBucketKeyDown}
+          >
+            {BOOTH_BUCKETS.map((bucket) => {
+              const Icon = bucket.icon;
+              const isActive = activeBucket === bucket.id;
+              return (
+                <button
+                  key={bucket.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => switchBucket(bucket.id)}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold border transition-all ${
+                    isActive
+                      ? 'badge-cyan'
+                      : 'panel-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span>{bucket.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="tablist"
+            aria-label="Booth tool sections"
+            onKeyDown={handleTabKeyDown}
+          >
+            {activeBucketTabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`tab-${tab.id}`}
+                  aria-selected={active}
+                  aria-controls={`panel-${tab.id}`}
+                  onClick={() => switchTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                    active
+                      ? 'bg-[var(--accent-cyan)]/15 border-[var(--accent-cyan)]/60 text-[var(--accent-cyan)]'
+                      : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
