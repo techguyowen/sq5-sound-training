@@ -87,12 +87,19 @@ const LEVEL_FILTERS: (LessonLevel | 'All')[] = [
   'Technical Deep Dive',
 ];
 
-const MODULE_ORDER: LessonLevel[] = [
-  'Absolute Basics',
-  'Foundations',
-  'Core Operator',
-  'Technical Deep Dive',
-];
+function getCourseSectionLabel(track: TrackId, order: number): string {
+  if (track === 'sq5') {
+    if (order <= 4) return 'Getting Started';
+    if (order <= 6) return 'Foundations';
+    if (order <= 10) return 'Core Mixing';
+    if (order <= 14) return 'Setup & Broadcast';
+    return 'Transition & Pro';
+  }
+  if (order <= 4) return 'Getting Started';
+  if (order <= 6) return 'Gain & Metering';
+  if (order <= 10) return 'Mixing & Soundcheck';
+  return 'Acoustics & Fixes';
+}
 
 type LessonTab = 'lesson' | 'visual' | 'quiz' | 'overview';
 
@@ -484,7 +491,7 @@ export function CurriculumView({
   );
   const [mobileOutlineOpen, setMobileOutlineOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<LessonTab>('lesson');
-  const [collapsedGroups, setCollapsedGroups] = useState<Partial<Record<LessonLevel, boolean>>>({});
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [glossaryPeekOpen, setGlossaryPeekOpen] = useState(false);
   const [glossaryPeekQuery, setGlossaryPeekQuery] = useState('');
   const [activePopover, setActivePopover] = useState<{
@@ -680,14 +687,22 @@ export function CurriculumView({
     isRecommendedForMode,
   ]);
 
-  const groupedTrackLessons = useMemo(
-    () =>
-      MODULE_ORDER.map((level) => ({
-        level,
-        lessons: filteredTrackLessons.filter((l) => l.level === level),
-      })).filter((group) => group.lessons.length > 0),
-    [filteredTrackLessons],
-  );
+  const groupedTrackLessons = useMemo(() => {
+    const groups: { level: string; lessons: Lesson[] }[] = [];
+    const seen = new Map<string, Lesson[]>();
+    const ordered = [...filteredTrackLessons].sort((a, b) => a.order - b.order);
+    for (const lesson of ordered) {
+      const label = getCourseSectionLabel(lesson.track, lesson.order);
+      let bucket = seen.get(label);
+      if (!bucket) {
+        bucket = [];
+        seen.set(label, bucket);
+        groups.push({ level: label, lessons: bucket });
+      }
+      bucket.push(lesson);
+    }
+    return groups;
+  }, [filteredTrackLessons]);
 
   const trackSavedCount = useMemo(
     () => trackLessons.filter((l) => progress.bookmarkedLessons.includes(l.id)).length,
@@ -1142,8 +1157,9 @@ export function CurriculumView({
 
   useEffect(() => {
     if (!activeLesson) return;
+    const sectionLabel = getCourseSectionLabel(activeLesson.track, activeLesson.order);
     setCollapsedGroups((prev) =>
-      prev[activeLesson.level] ? { ...prev, [activeLesson.level]: false } : prev,
+      prev[sectionLabel] ? { ...prev, [sectionLabel]: false } : prev,
     );
   }, [activeLesson]);
 
@@ -1332,7 +1348,7 @@ export function CurriculumView({
     );
   };
 
-  const toggleGroup = (level: LessonLevel) => {
+  const toggleGroup = (level: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [level]: !prev[level] }));
   };
 
@@ -1383,7 +1399,7 @@ export function CurriculumView({
   const activeFilterCount = (savedOnly ? 1 : 0) + (levelFilter !== 'All' ? 1 : 0);
 
   const renderOutlineContent = () => (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col flex-1 min-h-0 h-full">
       <div className="p-3.5 border-b border-[var(--border-subtle)] space-y-2.5">
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
           <button
@@ -1544,7 +1560,7 @@ export function CurriculumView({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-2 space-y-2">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-2">
         {groupedTrackLessons.map((group) => {
           const isCollapsed = Boolean(collapsedGroups[group.level]);
           return (
@@ -1670,22 +1686,22 @@ export function CurriculumView({
         </button>
 
         {mobileOutlineOpen && (
-          <div className="mt-2 panel-card rounded-xl overflow-hidden max-h-[70vh] flex flex-col">
+          <div className="mt-2 panel-card rounded-xl overflow-hidden max-h-[70vh] min-h-0 flex flex-col">
             {renderOutlineContent()}
           </div>
         )}
       </div>
 
-      <div className="flex flex-col lg:flex-row items-start gap-8">
+      <div className="flex flex-col lg:flex-row items-start gap-5">
         {outlineOpen && (
-          <aside className="no-print hidden lg:flex w-64 shrink-0 sticky top-20 max-h-[calc(100vh-6.5rem)] panel-card rounded-2xl overflow-hidden flex-col">
+          <aside className="no-print hidden lg:flex w-64 shrink-0 sticky top-[4.25rem] max-h-[calc(100vh-5.25rem)] min-h-0 panel-card rounded-2xl overflow-hidden flex-col">
             {renderOutlineContent()}
           </aside>
         )}
 
         <div
           ref={lessonContentRef}
-          className={`flex-1 min-w-0 w-full max-w-3xl space-y-6 ${outlineOpen ? '' : 'mx-auto'}`}
+          className="flex-1 min-w-0 w-full space-y-5"
         >
           {activeLesson ? (
             <>

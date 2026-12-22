@@ -77,7 +77,7 @@ export function Layout({
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-console)] text-[var(--text-primary)]">
       <header className="no-print sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto min-h-14 px-3 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="max-w-[1600px] mx-auto min-h-14 px-3 sm:px-5 lg:px-6 py-2 flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => onNavigate('dashboard')}
@@ -262,7 +262,7 @@ export function Layout({
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 lg:pb-12">
+      <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-5 pb-24 lg:pb-10">
         {children}
       </main>
 

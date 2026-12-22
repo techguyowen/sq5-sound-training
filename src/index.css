@@ -1,82 +1,82 @@
 @import "tailwindcss";
 
 :root {
-  --bg-console: #0b0e14;
-  --bg-surface: #141923;
-  --bg-elevated: #1c2331;
-  --border-subtle: #283244;
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
-  --accent-cyan: #00b4d8;
-  --accent-amber: #f59e0b;
-  --accent-crimson: #ef4444;
-  --accent-emerald: #10b981;
+  --bg-console: #111214;
+  --bg-surface: #18191c;
+  --bg-elevated: #222428;
+  --border-subtle: #2f3238;
+  --text-primary: #eceef1;
+  --text-secondary: #a8adb8;
+  --text-muted: #7c828e;
+  --accent-cyan: #2ba6a4;
+  --accent-amber: #c78a24;
+  --accent-crimson: #cf4b4b;
+  --accent-emerald: #2f9e6b;
 
-  --cyan-bg: rgba(0, 180, 216, 0.14);
-  --cyan-border: rgba(0, 180, 216, 0.42);
-  --cyan-text: #67e8f9;
+  --cyan-bg: rgba(43, 166, 164, 0.12);
+  --cyan-border: rgba(43, 166, 164, 0.34);
+  --cyan-text: #74cfcd;
 
-  --emerald-bg: rgba(16, 185, 129, 0.14);
-  --emerald-border: rgba(16, 185, 129, 0.42);
-  --emerald-text: #6ee7b7;
+  --emerald-bg: rgba(47, 158, 107, 0.12);
+  --emerald-border: rgba(47, 158, 107, 0.34);
+  --emerald-text: #7fd4ab;
 
-  --amber-bg: rgba(245, 158, 11, 0.14);
-  --amber-border: rgba(245, 158, 11, 0.42);
-  --amber-text: #fcd34d;
+  --amber-bg: rgba(199, 138, 36, 0.12);
+  --amber-border: rgba(199, 138, 36, 0.34);
+  --amber-text: #e6bc73;
 
-  --rose-bg: rgba(239, 68, 68, 0.14);
-  --rose-border: rgba(239, 68, 68, 0.42);
-  --rose-text: #fca5a5;
+  --rose-bg: rgba(207, 75, 75, 0.12);
+  --rose-border: rgba(207, 75, 75, 0.34);
+  --rose-text: #e89696;
 
-  --violet-bg: rgba(139, 92, 246, 0.16);
-  --violet-border: rgba(139, 92, 246, 0.42);
-  --violet-text: #c4b5fd;
+  --violet-bg: rgba(130, 136, 150, 0.12);
+  --violet-border: rgba(130, 136, 150, 0.30);
+  --violet-text: #c2c6d0;
 
-  --slate-bg: rgba(148, 163, 184, 0.14);
-  --slate-border: rgba(148, 163, 184, 0.38);
-  --slate-text: #cbd5e1;
+  --slate-bg: rgba(148, 154, 166, 0.10);
+  --slate-border: rgba(148, 154, 166, 0.24);
+  --slate-text: #b4b9c4;
 
   color-scheme: dark;
 }
 
 .light,
 [data-theme="light"] {
-  --bg-console: #f4f6f9;
+  --bg-console: #f6f6f4;
   --bg-surface: #ffffff;
-  --bg-elevated: #eef2f7;
-  --border-subtle: #cbd5e1;
-  --text-primary: #0f172a;
-  --text-secondary: #334155;
-  --text-muted: #475569;
-  --accent-cyan: #0284c7;
-  --accent-amber: #d97706;
-  --accent-crimson: #dc2626;
-  --accent-emerald: #059669;
+  --bg-elevated: #efefe9;
+  --border-subtle: #d8d8d2;
+  --text-primary: #18181b;
+  --text-secondary: #4a4a52;
+  --text-muted: #6c6c75;
+  --accent-cyan: #147a78;
+  --accent-amber: #a86b10;
+  --accent-crimson: #b83232;
+  --accent-emerald: #1f7a52;
 
-  --cyan-bg: #ecfeff;
-  --cyan-border: #67e8f9;
-  --cyan-text: #0e7490;
+  --cyan-bg: #eef7f7;
+  --cyan-border: #b8dcda;
+  --cyan-text: #0f5f5e;
 
-  --emerald-bg: #ecfdf5;
-  --emerald-border: #6ee7b7;
-  --emerald-text: #047857;
+  --emerald-bg: #eef7f2;
+  --emerald-border: #b5dbc8;
+  --emerald-text: #175c3e;
 
-  --amber-bg: #fffbeb;
-  --amber-border: #fcd34d;
-  --amber-text: #92400e;
+  --amber-bg: #faf4ea;
+  --amber-border: #e5cfa8;
+  --amber-text: #7c4f0a;
 
-  --rose-bg: #fef2f2;
-  --rose-border: #fca5a5;
-  --rose-text: #b91c1c;
+  --rose-bg: #faefef;
+  --rose-border: #e5baba;
+  --rose-text: #8f2323;
 
-  --violet-bg: #f5f3ff;
-  --violet-border: #c4b5fd;
-  --violet-text: #6d28d9;
+  --violet-bg: #f1f1ef;
+  --violet-border: #d5d5d0;
+  --violet-text: #3f3f46;
 
-  --slate-bg: #f1f5f9;
-  --slate-border: #cbd5e1;
-  --slate-text: #334155;
+  --slate-bg: #f1f1ee;
+  --slate-border: #d5d5cf;
+  --slate-text: #3f3f46;
 
   color-scheme: light;
 }
