@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Church Sound Academy SQ-5">
+  <defs>
+    <clipPath id="badge-clip">
+      <rect x="2" y="2" width="60" height="60" rx="14" />
+    </clipPath>
+  </defs>
+  <style>
+    .bg { fill: #0d1320; stroke: #1e293b; }
+    .track { fill: #1f2937; }
+    .accent { fill: #06b6d4; }
+    .cap { fill: #e2e8f0; }
+    .led-ok { fill: #10b981; }
+    .led-warn { fill: #f59e0b; }
+    .led-mute { fill: #f43f5e; }
+    @media (prefers-color-scheme: light) {
+      .bg { fill: #0f172a; stroke: #0284c7; }
+    }
+  </style>
+  <g clip-path="url(#badge-clip)">
+    <rect class="bg" x="2" y="2" width="60" height="60" rx="14" />
+    <rect class="accent" x="0" y="0" width="64" height="8" />
+  </g>
+  <rect fill="none" stroke="#1e293b" stroke-width="2" x="2" y="2" width="60" height="60" rx="14" />
+
+  <rect class="track" x="15" y="19" width="4" height="33" rx="2" />
+  <rect class="track" x="30" y="19" width="4" height="33" rx="2" />
+  <rect class="track" x="45" y="19" width="4" height="33" rx="2" />
+
+  <circle class="led-ok" cx="17" cy="14" r="2.3" />
+  <circle class="led-warn" cx="32" cy="14" r="2.3" />
+  <circle class="led-mute" cx="47" cy="14" r="2.3" />
+
+  <rect class="led-ok" x="15" y="32" width="4" height="20" rx="2" opacity="0.65" />
+  <rect class="accent" x="30" y="25" width="4" height="27" rx="2" opacity="0.75" />
+  <rect class="led-warn" x="45" y="39" width="4" height="13" rx="2" opacity="0.65" />
+
+  <rect class="cap" x="11" y="29" width="12" height="7" rx="2" />
+  <rect class="cap" x="26" y="22" width="12" height="7" rx="2" />
+  <rect class="cap" x="41" y="36" width="12" height="7" rx="2" />
+</svg>

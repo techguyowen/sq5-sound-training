@@ -1613,6 +1613,8 @@ export function BoothTools({
                           onBlur={(e) => commitSocketDraft(row.channel, e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
+                              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                              e.preventDefault();
                               commitSocketDraft(row.channel, e.currentTarget.value);
                               e.currentTarget.blur();
                             }
