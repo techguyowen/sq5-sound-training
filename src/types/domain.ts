@@ -100,6 +100,7 @@ export interface Lesson {
   order: number;
   level: LessonLevel;
   title: string;
+  shortTitle?: string;
   subtitle: string;
   estimatedMinutes: number;
   tags: string[];

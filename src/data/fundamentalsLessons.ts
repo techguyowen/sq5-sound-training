@@ -7,6 +7,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
     order: 1,
     level: 'Absolute Basics',
     title: 'Live Sound 101: Follow a Voice from Stage to Sanctuary',
+    shortTitle: 'Sound Flow 101',
     subtitle:
       'Understand the 5 building blocks of every church sound system in plain English—before touching a single decibel formula or EQ curve.',
     estimatedMinutes: 10,
@@ -185,6 +186,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
     order: 2,
     level: 'Absolute Basics',
     title: 'Cables, Plugs & Stage Gear 101: XLR, 1/4-Inch & DI Boxes',
+    shortTitle: 'Cables & DI Boxes',
     subtitle:
       'Tell every cable on a church stage apart in 2 seconds, plug instruments in safely, and avoid loud buzzes, pops, and damaged laptops.',
     estimatedMinutes: 11,
@@ -354,6 +356,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
     order: 3,
     level: 'Absolute Basics',
     title: 'Hear It First: Volume, Pitch, Tone & Mud Before Decibel Math',
+    shortTitle: 'Ear Basics',
     subtitle:
       'Build everyday listening intuition for bass, mids, treble, muddy voices, and smooth compression—using your ears before meeting decibel formulas.',
     estimatedMinutes: 10,
@@ -525,6 +528,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
     order: 4,
     level: 'Absolute Basics',
     title: 'Mixing Just the Sermon, Announcements & Videos',
+    shortTitle: 'Sermon & Media',
     subtitle:
       'A calm, Sunday-ready playbook for volunteers running speaking mics and ProPresenter media—before you ever have to touch a full worship band.',
     estimatedMinutes: 11,
@@ -706,6 +710,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
     order: 5,
     level: 'Foundations',
     title: 'Decibels, Signal Levels & Digital Metering Math',
+    shortTitle: 'Decibels & Metering',
     subtitle:
       'Master dBFS, dBu/dBV, and dB SPL scales, the core logarithmic dB rules, and how headroom and noise floor govern clean church audio.',
     estimatedMinutes: 14,
@@ -846,6 +851,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
     order: 6,
     level: 'Foundations',
     title: 'Gain Staging, Preamps, DI Boxes & +48V Discipline',
+    shortTitle: 'Gain Staging',
     subtitle:
       'Execute clean PAFL gain staging, match high-impedance instruments with Active vs. Passive DI boxes, and protect gear with strict +48V habits.',
     estimatedMinutes: 14,
@@ -995,6 +1001,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
     order: 7,
     level: 'Core Operator',
     title: 'EQ Physics, Frequency Architecture & Carving Space',
+    shortTitle: 'EQ Fundamentals',
     subtitle:
       'Use 20 Hz–2 kHz HPFs with selectable 12/18/24 dB/oct slopes, Q-factor math, the 7-zone spectrum map, and mirror EQ for clarity without louder SPL.',
     estimatedMinutes: 16,
@@ -1146,6 +1153,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
     order: 8,
     level: 'Core Operator',
     title: 'Dynamics Deep Dive: Compression, Limiting & Gating',
+    shortTitle: 'Compression & Gate',
     subtitle:
       'Master compressor mechanics, the SQ-5 threshold scale, stock vs. DEEP engines, Peak vs. RMS detection, and sidechain-filtered drum gates.',
     estimatedMinutes: 16,
@@ -1288,6 +1296,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
     order: 9,
     level: 'Core Operator',
     title: 'Microphones, Polar Patterns, Proximity & Phase/Polarity',
+    shortTitle: 'Mics & Polarity',
     subtitle:
       'Leverage transducer physics, aim polar nulls at wedges, manage proximity effect, and eliminate dual-mic phase cancellation with SQ-5 polarity and delay.',
     estimatedMinutes: 15,
@@ -1422,6 +1431,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
     order: 10,
     level: 'Core Operator',
     title: 'Step-by-Step Full-Band Worship Soundcheck Workflow',
+    shortTitle: 'Band Soundcheck',
     subtitle:
       'Run a disciplined 20-minute Sunday morning soundcheck from line check to broadcast verification, build a mono-compatible church mix, and nail worship-to-sermon transitions.',
     estimatedMinutes: 15,
@@ -1585,6 +1595,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
     order: 11,
     level: 'Technical Deep Dive',
     title: 'Room Acoustics, Time Alignment, RTA & Feedback Control',
+    shortTitle: 'Acoustics & Feedback',
     subtitle:
       'Apply Gain-Before-Feedback math and NOM rules, ring out rooms with the SQ-5 31-band RTA, and time-align delay speakers using the speed of sound.',
     estimatedMinutes: 17,
@@ -1725,6 +1736,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
     order: 12,
     level: 'Technical Deep Dive',
     title: 'Broadcast Loudness (LUFS), Wireless RF & Systematic Troubleshooting',
+    shortTitle: 'Loudness, RF & Fixes',
     subtitle:
       'Hit -14 LUFS / -1 dBTP livestream targets, account for SQ-5 sample-peak limiters, maintain wireless RF hygiene, and isolate dead channels fast.',
     estimatedMinutes: 17,

@@ -152,14 +152,18 @@ export function Dashboard({ onNavigate, onLaunchMission }: DashboardProps) {
     return pool.find((l) => !progress.completedLessons.includes(l.id)) ?? pool[0];
   }, [allLessons, isExperienced, progress.completedLessons]);
 
-  const crashCourseSteps = useMemo(
-    () => [
+  const crashCourseSteps = useMemo(() => {
+    const labelFor = (id: string, fallback: string) => {
+      const lesson = SQ5_LESSONS.find((l) => l.id === id);
+      return lesson?.shortTitle ?? lesson?.title ?? fallback;
+    };
+    return [
       {
         step: 1,
         id: 'sq5-zero-welcome',
         kind: 'lesson' as const,
         meta: '8 min',
-        title: 'Meet the Console & Safe Power',
+        title: labelFor('sq5-zero-welcome', 'First 10 Minutes'),
         description: 'Why faders move and the Amps Last On rule.',
         done: progress.completedLessons.includes('sq5-zero-welcome'),
         onSelect: () =>
@@ -174,7 +178,7 @@ export function Dashboard({ onNavigate, onLaunchMission }: DashboardProps) {
         id: 'sq5-zero-channel-strip',
         kind: 'lesson' as const,
         meta: '10 min',
-        title: 'One Fader Strip',
+        title: labelFor('sq5-zero-channel-strip', 'One Fader Strip'),
         description: 'Mute, Sel, and PAFL on every channel.',
         done: progress.completedLessons.includes('sq5-zero-channel-strip'),
         onSelect: () =>
@@ -189,7 +193,7 @@ export function Dashboard({ onNavigate, onLaunchMission }: DashboardProps) {
         id: 'sq5-zero-layers-mixes',
         kind: 'lesson' as const,
         meta: '10 min',
-        title: 'Layers, LR vs Aux & Panic Reset',
+        title: labelFor('sq5-zero-layers-mixes', 'Layers & Panic Reset'),
         description: 'Know who hears your faders and return home fast.',
         done: progress.completedLessons.includes('sq5-zero-layers-mixes'),
         onSelect: () =>
@@ -215,9 +219,8 @@ export function Dashboard({ onNavigate, onLaunchMission }: DashboardProps) {
           }
         },
       },
-    ],
-    [onLaunchMission, onNavigate, progress.completedLessons, progress.completedMissions],
-  );
+    ];
+  }, [onLaunchMission, onNavigate, progress.completedLessons, progress.completedMissions]);
 
   const crashCourseDoneCount = crashCourseSteps.filter((s) => s.done).length;
 
@@ -599,8 +602,11 @@ export function Dashboard({ onNavigate, onLaunchMission }: DashboardProps) {
                         {done ? 'Done' : `${lesson.estimatedMinutes} min`}
                       </span>
                     </div>
-                    <h3 className="text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-cyan)] transition-colors leading-snug">
-                      {lesson.title}
+                    <h3
+                      title={lesson.title}
+                      className="text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-cyan)] transition-colors leading-snug"
+                    >
+                      {lesson.shortTitle ?? lesson.title}
                     </h3>
                     <p className="text-xs text-[var(--text-secondary)] line-clamp-1">
                       {lesson.subtitle}

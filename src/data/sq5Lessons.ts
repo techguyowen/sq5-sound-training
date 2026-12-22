@@ -10,6 +10,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 1,
     level: 'Absolute Basics',
     title: 'Welcome to the SQ-5: Your First 10 Minutes at the Console',
+    shortTitle: 'First 10 Minutes',
     subtitle:
       'Plain-English tour of how a digital mixer shares one screen across 48 channels, what plugs into the back, and how to power up and get your first microphone live safely.',
     estimatedMinutes: 8,
@@ -201,6 +202,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 2,
     level: 'Absolute Basics',
     title: 'Anatomy of One Fader Strip: Scribble Strips, Mute, Sel, PAFL & The 0 Line',
+    shortTitle: 'One Fader Strip',
     subtitle:
       'Learn every button, LED, and label on a single SQ-5 channel strip so you never hit the wrong button during a live service.',
     estimatedMinutes: 8,
@@ -360,6 +362,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 3,
     level: 'Absolute Basics',
     title: 'Never Get Lost: Layers (A-F), LR vs. Aux Mixes & The 3-Second Panic Reset',
+    shortTitle: 'Layers & Panic Reset',
     subtitle:
       'Solve the two classic scares on your first Sunday: "Where did my channels go?" and "Why did all the faders jump to weird heights?"',
     estimatedMinutes: 9,
@@ -514,6 +517,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 4,
     level: 'Absolute Basics',
     title: 'The Touchscreen, "Touch & Turn" & 3 Controls to Make Any Mic Sound Clear',
+    shortTitle: 'Screen & Clear Tone',
     subtitle:
       'Use the 7-inch touchscreen with confidence and master Gain, High-Pass Filter (HPF), and 4-band PEQ to fix quiet, boomy, or muffled microphones.',
     estimatedMinutes: 10,
@@ -677,6 +681,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 5,
     level: 'Foundations',
     title: 'Surface Ergonomics, Custom Layers & Channel Strip Mastery',
+    shortTitle: 'Custom Layers',
     subtitle:
       'Design volunteer-proof custom fader layers across the 16+1 surface, standardize scribble-strip colors, and build muscle memory on the upper-left Preamp/Dynamics and upper-right EQ encoders.',
     estimatedMinutes: 12,
@@ -848,6 +853,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 6,
     level: 'Foundations',
     title: '96kHz XCVI Signal Flow & Tap-Point Architecture',
+    shortTitle: 'Signal Flow',
     subtitle:
       'Trace every sample through the 96kHz FPGA core (<0.7ms latency) and master official SQ-5 Aux and Global Direct Out tap points so FOH moves never sabotage IEMs or streams.',
     estimatedMinutes: 13,
@@ -1032,6 +1038,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 7,
     level: 'Core Operator',
     title: 'I/O Matrix Patching, SLink Stageboxes & Tie Lines',
+    shortTitle: 'I/O & SLink',
     subtitle:
       'Master decoupled 1×1 patching, SLink 128×128 protocol ceilings, DX168 + ME-1 warnings, EtherCON hygiene, Tie Lines (including post-ADC preamp behavior), and double-patching.',
     estimatedMinutes: 14,
@@ -1181,6 +1188,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 8,
     level: 'Core Operator',
     title: 'Mixes, Audio Groups, DCAs, Mute Groups & SoftKeys',
+    shortTitle: 'Groups, DCAs & Keys',
     subtitle:
       'Separate Audio Groups from DCAs, deploy the canonical 5-DCA / 4-Mute-Group / 8-SoftKey layout matching the SQ-5 Simulator, and read short vs. long Mute LED flashes.',
     estimatedMinutes: 13,
@@ -1342,6 +1350,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 9,
     level: 'Core Operator',
     title: 'In-Ear Monitors (IEMs), SQ4You & ME-1/ME-500 Systems',
+    shortTitle: 'IEMs & SQ4You',
     subtitle:
       'Build stereo IEM mixes via Sends-on-Faders, respect the 8-connection combined SQ-MixPad + SQ4You ceiling, and integrate ME-1/ME-500 safely without DX168 mistakes.',
     estimatedMinutes: 14,
@@ -1506,6 +1515,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 10,
     level: 'Core Operator',
     title: 'RackExtra FX, Scenes, Global Filter, Recall Filter & Channel Safes',
+    shortTitle: 'FX, Scenes & Safes',
     subtitle:
       'Use 4 FX Send buses across 8 stereo FX engines and 8 dedicated stereo FX Returns, build a clean 4-Scene Sunday flow, and protect mixes with SQ-5\'s 3-tier Scene protection.',
     estimatedMinutes: 14,
@@ -1667,6 +1677,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 11,
     level: 'Technical Deep Dive',
     title: 'Day-One Setup & Commissioning from Scratch',
+    shortTitle: 'Day-One Setup',
     subtitle:
       'Lead-tech commissioning guide: update firmware via Utility > USB Utility > Firmware Update (V1.5+ SQ-Drive note), zero a base show, configure static IP Wi-Fi, note the lack of an RTC, and lock Bus Config.',
     estimatedMinutes: 14,
@@ -1825,6 +1836,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 12,
     level: 'Technical Deep Dive',
     title: 'Livestream & Broadcast Mixing (Post-Fader Aux & Matrix to OBS)',
+    shortTitle: 'Livestream & Matrix',
     subtitle:
       'Build a Post-Fader Broadcast Aux with room mics and offsets, apply SQ-5\'s true +16/+17 dB sample-peak limiter threshold (NOT -2 dB!), and hit -14 LUFS into OBS.',
     estimatedMinutes: 15,
@@ -1985,6 +1997,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 13,
     level: 'Technical Deep Dive',
     title: 'AMM (Automatic Mic Mixer) for Pastors, Panels & Announcements',
+    shortTitle: 'AMM Automixer',
     subtitle:
       'Tame multi-mic Q&A panels with SQ-5\'s selectable 2×24-ch OR 1×48-ch D-Classic Automixer under Utility > AMM — knowing it sits post-delay/pre-fader and excludes stereo channels.',
     estimatedMinutes: 11,
@@ -2129,6 +2142,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 14,
     level: 'Technical Deep Dive',
     title: 'SQ-Drive Recording, 32x32 USB-B & Virtual Soundcheck',
+    shortTitle: 'USB & Virtual Check',
     subtitle:
       'Capture reliable FAT32 SQ-Drive backups (16 tracks @ 96kHz / 32 @ 48kHz), run 32×32 USB-B multitracks (96kHz or 48kHz), and toggle Live vs. Virtual Soundcheck in two taps.',
     estimatedMinutes: 15,
@@ -2286,6 +2300,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 15,
     level: 'Core Operator',
     title: 'SQ-5 Transition Guide: Coming from X32/M32, Qu, Yamaha or Analog',
+    shortTitle: 'X32/Qu Transition',
     subtitle:
       'Platform-by-platform mental-model map translating Behringer X32/M32, Allen & Heath Qu, Yamaha TF/QL/CL, and analog console habits onto the SQ-5.',
     estimatedMinutes: 13,
@@ -2420,6 +2435,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 16,
     level: 'Core Operator',
     title: 'SQ-5 Speed & Workflow Mastery: Copy/Paste, DCA Spill, GEQ Fader Flip, Input Stereo & Ganging',
+    shortTitle: 'Speed & Ganging',
     subtitle:
       'Cut soundcheck time in half with physical modifier combos, DCA Spill, GEQ Fader Flip + Chromatic Meter RTA, Input Stereo vs. Ganging, and Library/Show USB migration.',
     estimatedMinutes: 13,
@@ -2559,6 +2575,7 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 17,
     level: 'Technical Deep Dive',
     title: 'DEEP Processing, 8-Rack FX Budgeting, Expansion Cards & Companion/MIDI',
+    shortTitle: 'DEEP & Expansion',
     subtitle:
       'Separate stock vs. free-with-registration vs. paid DEEP add-ons, budget 8 stereo FX racks (Racks 5–8 have no dedicated sends), spec expansion cards (M-SQ-SLINK 128×128 vs. 64×64), and configure Companion/MIDI + Home > Lock.',
     estimatedMinutes: 15,
