@@ -11,7 +11,6 @@ import {
   ChevronRight,
   Clock,
   Copy,
-  FileText,
   Headphones,
   HelpCircle,
   Lightbulb,
@@ -29,7 +28,6 @@ import {
   Sparkles,
   Square,
   Target,
-  Trash2,
   X,
 } from 'lucide-react';
 import type { Lesson, LessonLevel, TrackId } from '../../types/domain';
@@ -88,6 +86,15 @@ const LEVEL_FILTERS: (LessonLevel | 'All')[] = [
   'Core Operator',
   'Technical Deep Dive',
 ];
+
+const MODULE_ORDER: LessonLevel[] = [
+  'Absolute Basics',
+  'Foundations',
+  'Core Operator',
+  'Technical Deep Dive',
+];
+
+type LessonTab = 'lesson' | 'visual' | 'quiz' | 'overview';
 
 function findGlossary(id: string): InlineTermDef | null {
   const found = GLOSSARY_ENTRIES.find((g) => g.id === id);
@@ -449,7 +456,7 @@ export function CurriculumView({
   onLaunchMission,
   onLessonChange,
 }: CurriculumViewProps) {
-  const { progress, toggleLessonComplete, recordQuizScore, setLessonNote, toggleBookmark } =
+  const { progress, toggleLessonComplete, recordQuizScore, toggleBookmark } =
     useProgress();
 
   const sortedSq5 = useMemo(() => SQ5_LESSONS.slice().sort((a, b) => a.order - b.order), []);
@@ -476,7 +483,8 @@ export function CurriculumView({
     () => initialLevel !== 'All',
   );
   const [mobileOutlineOpen, setMobileOutlineOpen] = useState(false);
-  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<LessonTab>('lesson');
+  const [collapsedGroups, setCollapsedGroups] = useState<Partial<Record<LessonLevel, boolean>>>({});
   const [glossaryPeekOpen, setGlossaryPeekOpen] = useState(false);
   const [glossaryPeekQuery, setGlossaryPeekQuery] = useState('');
   const [activePopover, setActivePopover] = useState<{
@@ -510,9 +518,6 @@ export function CurriculumView({
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [retryMissedIds, setRetryMissedIds] = useState<string[] | null>(null);
   const [checkedObjectives, setCheckedObjectives] = useState<number[]>([]);
-  const [noteDraft, setNoteDraft] = useState<string>(
-    () => progress.lessonNotes[activeLessonId] ?? '',
-  );
 
   const speechSupported = useMemo(() => isSpeechSynthesisSupported(), []);
   const [audioManifest, setAudioManifest] = useState<LessonAudioManifest | null>(null);
@@ -559,6 +564,7 @@ export function CurriculumView({
       if (target) {
         setActiveTrack(target.track);
         setActiveLessonId(target.id);
+        setActiveTab('lesson');
         setSelectedAnswers({});
         setQuizSubmitted(false);
         setRetryMissedIds(null);
@@ -573,6 +579,7 @@ export function CurriculumView({
     const nextId = (filtered[0] ?? list[0])?.id;
     if (nextId) {
       setActiveLessonId(nextId);
+      setActiveTab('lesson');
       setSelectedAnswers({});
       setQuizSubmitted(false);
       setRetryMissedIds(null);
@@ -672,6 +679,15 @@ export function CurriculumView({
     progress.experienceMode,
     isRecommendedForMode,
   ]);
+
+  const groupedTrackLessons = useMemo(
+    () =>
+      MODULE_ORDER.map((level) => ({
+        level,
+        lessons: filteredTrackLessons.filter((l) => l.level === level),
+      })).filter((group) => group.lessons.length > 0),
+    [filteredTrackLessons],
+  );
 
   const trackSavedCount = useMemo(
     () => trackLessons.filter((l) => progress.bookmarkedLessons.includes(l.id)).length,
@@ -782,21 +798,13 @@ export function CurriculumView({
   }, [useNeuralAudio, ttsStatus, flatTimingWords, syncActiveWordAtTime]);
 
   useEffect(() => {
-    if (
-      activeWord &&
-      (activeWord.blockId === 'summary-title' || activeWord.blockId.startsWith('summary-pt-'))
-    ) {
-      setSummaryOpen(true);
-    }
-  }, [activeWord]);
-
-  useEffect(() => {
     if (!autoFollow || ttsStatus !== 'playing' || !activeWord) return;
     const container = lessonContentRef.current;
     if (!container) return;
     const el = container.querySelector<HTMLElement>('[data-karaoke-active="true"]');
     if (!el) return;
     const rect = el.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return;
     if (rect.top >= 96 && rect.bottom <= window.innerHeight - 96) return;
     const now = performance.now();
     if (now - lastAutoScrollAtRef.current < 600) return;
@@ -1128,10 +1136,16 @@ export function CurriculumView({
       setContextMenu(null);
       setAudioLoadedDuration(null);
       setCheckedObjectives([]);
-      setSummaryOpen(false);
-      setNoteDraft(lessonId ? (progress.lessonNotes[lessonId] ?? '') : '');
+      setActiveTab('lesson');
     }
-  }, [activeLesson?.id, progress.lessonNotes, stopSpeech]);
+  }, [activeLesson?.id, stopSpeech]);
+
+  useEffect(() => {
+    if (!activeLesson) return;
+    setCollapsedGroups((prev) =>
+      prev[activeLesson.level] ? { ...prev, [activeLesson.level]: false } : prev,
+    );
+  }, [activeLesson]);
 
   useEffect(() => () => stopSpeech(), [stopSpeech]);
 
@@ -1162,6 +1176,7 @@ export function CurriculumView({
   const selectLesson = (lessonId: string) => {
     const target = allLessons.find((l) => l.id === lessonId);
     setActiveLessonId(lessonId);
+    setActiveTab('lesson');
     if (target) {
       setActiveTrack(target.track);
       onLessonChange?.(target.track, target.id);
@@ -1184,6 +1199,7 @@ export function CurriculumView({
         : list.find((l) => l.level === levelFilter) ?? list[0];
     if (match) {
       setActiveLessonId(match.id);
+      setActiveTab('lesson');
       onLessonChange?.(track, match.id);
       setSelectedAnswers({});
       setQuizSubmitted(false);
@@ -1296,9 +1312,7 @@ export function CurriculumView({
 
   const isCompleted = activeLesson ? progress.completedLessons.includes(activeLesson.id) : false;
   const isBookmarked = activeLesson ? progress.bookmarkedLessons.includes(activeLesson.id) : false;
-  const savedQuiz = activeLesson ? progress.quizScores[activeLesson.id] : undefined;
   const savedMissedIds = activeLesson ? progress.quizMistakes[activeLesson.id] ?? [] : [];
-  const hasSavedNote = activeLesson ? Object.hasOwn(progress.lessonNotes, activeLesson.id) : false;
   const activeChunk = speechChunks[ttsChunkIndex] ?? null;
   const ttsProgressPct =
     speechChunks.length > 0 && ttsStatus !== 'idle'
@@ -1318,11 +1332,8 @@ export function CurriculumView({
     );
   };
 
-  const handleNoteChange = (nextValue: string) => {
-    setNoteDraft(nextValue);
-    if (activeLesson) {
-      setLessonNote(activeLesson.id, nextValue);
-    }
+  const toggleGroup = (level: LessonLevel) => {
+    setCollapsedGroups((prev) => ({ ...prev, [level]: !prev[level] }));
   };
 
   const displayedQuestions = useMemo(() => {
@@ -1533,48 +1544,78 @@ export function CurriculumView({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
-        {filteredTrackLessons.map((lesson) => {
-          const isActive = activeLesson?.id === lesson.id;
-          const done = progress.completedLessons.includes(lesson.id);
-          const bookmarked = progress.bookmarkedLessons.includes(lesson.id);
-          const label = lesson.shortTitle ?? lesson.title;
-
+      <div className="flex-1 overflow-y-auto p-2 space-y-2">
+        {groupedTrackLessons.map((group) => {
+          const isCollapsed = Boolean(collapsedGroups[group.level]);
           return (
-            <button
-              key={lesson.id}
-              type="button"
-              title={lesson.title}
-              onClick={() => selectLesson(lesson.id)}
-              className={`w-full text-left px-2.5 py-2 rounded-lg border transition-all flex items-center gap-2 ${
-                isActive
-                  ? 'bg-[var(--accent-cyan)]/10 border-[var(--accent-cyan)]/40 text-[var(--accent-cyan)]'
-                  : 'bg-transparent border-transparent text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]/80'
-              }`}
-            >
-              <div
-                className={`w-5 h-5 rounded text-[10px] font-mono font-bold flex items-center justify-center shrink-0 border ${
-                  done
-                    ? 'badge-emerald'
-                    : isActive
-                      ? 'bg-[var(--accent-cyan)] text-slate-950 border-transparent'
-                      : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)]'
-                }`}
+            <div key={group.level} className="space-y-0.5">
+              <button
+                type="button"
+                aria-expanded={!isCollapsed}
+                onClick={() => toggleGroup(group.level)}
+                className="w-full px-2 py-1.5 rounded-md flex items-center justify-between gap-2 text-left hover:bg-[var(--bg-elevated)]/60 transition-colors"
               >
-                {done ? <Check className="w-3 h-3" /> : String(lesson.order).padStart(2, '0')}
-              </div>
+                <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)] truncate">
+                  {group.level}
+                </span>
+                <span className="inline-flex items-center gap-1 shrink-0 text-[10px] font-mono text-[var(--text-muted)]">
+                  <span>{group.lessons.length}</span>
+                  {isCollapsed ? (
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </span>
+              </button>
 
-              <span className="truncate text-[13px] font-medium flex-1 min-w-0">
-                {label}
-              </span>
+              {!isCollapsed && (
+                <div className="space-y-0.5">
+                  {group.lessons.map((lesson) => {
+                    const isActive = activeLesson?.id === lesson.id;
+                    const done = progress.completedLessons.includes(lesson.id);
+                    const bookmarked = progress.bookmarkedLessons.includes(lesson.id);
+                    const label = lesson.shortTitle ?? lesson.title;
 
-              {bookmarked && (
-                <Bookmark
-                  className="w-3 h-3 text-[var(--accent-amber)] fill-current shrink-0"
-                  aria-label="Bookmarked lesson"
-                />
+                    return (
+                      <button
+                        key={lesson.id}
+                        type="button"
+                        title={lesson.title}
+                        onClick={() => selectLesson(lesson.id)}
+                        className={`w-full text-left px-2.5 py-2 rounded-lg border transition-all flex items-center gap-2 ${
+                          isActive
+                            ? 'bg-[var(--accent-cyan)]/10 border-[var(--accent-cyan)]/40 text-[var(--accent-cyan)]'
+                            : 'bg-transparent border-transparent text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]/80'
+                        }`}
+                      >
+                        <div
+                          className={`w-5 h-5 rounded text-[10px] font-mono font-bold flex items-center justify-center shrink-0 border ${
+                            done
+                              ? 'badge-emerald'
+                              : isActive
+                                ? 'bg-[var(--accent-cyan)] text-slate-950 border-transparent'
+                                : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)]'
+                          }`}
+                        >
+                          {done ? <Check className="w-3 h-3" /> : String(lesson.order).padStart(2, '0')}
+                        </div>
+
+                        <span className="truncate text-[13px] font-medium flex-1 min-w-0">
+                          {label}
+                        </span>
+
+                        {bookmarked && (
+                          <Bookmark
+                            className="w-3 h-3 text-[var(--accent-amber)] fill-current shrink-0"
+                            aria-label="Bookmarked lesson"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
-            </button>
+            </div>
           );
         })}
 
@@ -1793,17 +1834,8 @@ export function CurriculumView({
                 )}
               </div>
 
-              <header className="space-y-3.5">
+              <header className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                  <span
-                    className={`px-2 py-0.5 rounded-md font-semibold uppercase tracking-wider ${
-                      activeLesson.track === 'sq5' ? 'badge-cyan' : 'badge-emerald'
-                    }`}
-                  >
-                    {activeLesson.track === 'sq5' ? 'SQ-5 Master' : 'Live Sound'} · Lesson{' '}
-                    {activeLesson.order}
-                  </span>
-
                   <span
                     className={`px-2 py-0.5 rounded-md font-semibold ${getLevelBadgeClass(
                       activeLesson.level,
@@ -1817,12 +1849,6 @@ export function CurriculumView({
                     {activeLesson.estimatedMinutes} min
                   </span>
 
-                  {savedQuiz && (
-                    <span className="px-2 py-0.5 rounded-md badge-amber font-semibold">
-                      Quiz {savedQuiz.score}/{savedQuiz.total}
-                    </span>
-                  )}
-
                   {isCompleted && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md badge-emerald font-semibold">
                       <CheckCircle2 className="w-3 h-3" /> Completed
@@ -1830,11 +1856,14 @@ export function CurriculumView({
                   )}
                 </div>
 
-                <div className="space-y-2">
-                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] leading-snug">
-                    {renderKaraoke('title', activeLesson.title)}
+                <div className="space-y-1.5">
+                  <h1
+                    title={activeLesson.title}
+                    className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] leading-snug"
+                  >
+                    {activeLesson.shortTitle ?? activeLesson.title}
                   </h1>
-                  <p className="text-base text-[var(--text-secondary)] leading-relaxed">
+                  <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
                     {renderKaraoke('subtitle', activeLesson.subtitle)}
                   </p>
                 </div>
@@ -2114,116 +2143,128 @@ export function CurriculumView({
                 </div>
               )}
 
-              {(activeLesson.summaryCard || activeLesson.learningObjectives.length > 0) && (
-                <div className="space-y-2 pb-2 border-b border-[var(--border-subtle)]">
-                  {activeLesson.summaryCard && (
-                    <details
-                      open={summaryOpen}
-                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 group"
+              {(() => {
+                const hasVisualTab = Boolean(activeLesson.diagram);
+                const hasQuizTab = activeLesson.quiz.length > 0;
+                const effectiveTab: LessonTab =
+                  activeTab === 'visual' && !hasVisualTab
+                    ? 'lesson'
+                    : activeTab === 'quiz' && !hasQuizTab
+                      ? 'lesson'
+                      : activeTab;
+                const tabs: { id: LessonTab; label: string; badge?: string }[] = [
+                  { id: 'lesson', label: 'Lesson' },
+                  ...(hasVisualTab ? [{ id: 'visual' as const, label: 'Visual' }] : []),
+                  ...(hasQuizTab
+                    ? [{ id: 'quiz' as const, label: 'Quiz', badge: 'Optional' }]
+                    : []),
+                  { id: 'overview', label: 'Overview' },
+                ];
+                return (
+                  <>
+                    <div
+                      role="tablist"
+                      aria-label="Lesson sections"
+                      className="no-print flex items-center gap-1 border-b border-[var(--border-subtle)] overflow-x-auto"
                     >
-                      <summary
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setSummaryOpen((v) => !v);
-                        }}
-                        className="cursor-pointer select-none list-none flex items-center justify-between gap-2 px-4 py-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <Sparkles className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0" />
-                          <span>Quick summary</span>
-                        </span>
-                        <ChevronDown
-                          className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform ${
-                            summaryOpen ? 'rotate-180' : ''
-                          }`}
-                        />
-                      </summary>
-                      <div className="px-4 pb-3.5 pt-1 space-y-2 border-t border-[var(--border-subtle)]/70">
-                        <div className="text-xs font-mono font-semibold text-[var(--accent-cyan)]">
-                          {renderKaraoke('summary-title', activeLesson.summaryCard.title)}
-                        </div>
-                        <ul className="space-y-1.5 text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
-                          {activeLesson.summaryCard.points.map((point, pIdx) => (
-                            <li key={point} className="flex items-start gap-2">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] mt-2 shrink-0" />
-                              <span>{renderKaraoke(`summary-pt-${pIdx}`, point)}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </details>
-                  )}
-
-                  {activeLesson.learningObjectives.length > 0 && (
-                    <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 group">
-                      <summary className="cursor-pointer select-none list-none flex items-center justify-between gap-2 px-4 py-2.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-                        <span className="inline-flex items-center gap-2">
-                          <Target className="w-3.5 h-3.5 text-[var(--accent-emerald)] shrink-0" />
-                          <span>What you&apos;ll master ({activeLesson.learningObjectives.length})</span>
-                        </span>
-                        <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] transition-transform group-open:rotate-180" />
-                      </summary>
-                      <ul className="px-4 pb-3.5 pt-2 space-y-2 border-t border-[var(--border-subtle)]/70">
-                        {activeLesson.learningObjectives.map((obj) => (
-                          <li
-                            key={obj}
-                            className="flex items-start gap-2.5 text-sm text-[var(--text-primary)] leading-relaxed"
+                      {tabs.map((tab) => {
+                        const selected = effectiveTab === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            id={`tab-${tab.id}`}
+                            type="button"
+                            role="tab"
+                            aria-selected={selected}
+                            aria-controls={`panel-${tab.id}`}
+                            onClick={() => setActiveTab(tab.id)}
+                            className={`relative px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors inline-flex items-center gap-1.5 border-b-2 -mb-px ${
+                              selected
+                                ? 'border-[var(--accent-cyan)] text-[var(--accent-cyan)]'
+                                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
                           >
-                            <span className="w-4 h-4 rounded-full badge-emerald flex items-center justify-center shrink-0 mt-1">
-                              <Check className="w-2.5 h-2.5" />
-                            </span>
-                            <span>{obj}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  )}
-                </div>
-              )}
-
-              {activeLesson.diagram && (
-                <div id="lesson-visual" className="scroll-mt-24 space-y-2">
-                  {activeLesson.diagramTip && (
-                    <p className="no-print flex items-center gap-1.5 text-xs text-[var(--text-muted)] px-1">
-                      <MousePointerClick className="w-3.5 h-3.5 text-[var(--accent-amber)] shrink-0" />
-                      <span>{activeLesson.diagramTip}</span>
-                    </p>
-                  )}
-                  <InteractiveDiagrams kind={activeLesson.diagram} />
-                </div>
-              )}
-
-              <div className="space-y-12">
-                {activeLesson.sections.map((section, sIdx) => {
-                  return (
-                    <article key={section.heading} className="space-y-5">
-                      <div className="space-y-3">
-                        <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-                          {renderKaraoke(`s${sIdx}-heading`, section.heading)}
-                        </h2>
-
-                        {section.menuPath && section.menuPath.length > 0 && (
-                          <div className="inline-flex flex-wrap items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-mono">
-                            <Monitor className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0 mr-1" />
-                            {section.menuPath.map((segment, sIdx) => (
-                              <span key={`${section.heading}-${segment}-${sIdx}`} className="inline-flex items-center gap-1.5">
-                                {sIdx > 0 && (
-                                  <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                                )}
-                                <span
-                                  className={
-                                    sIdx === section.menuPath!.length - 1
-                                      ? 'px-2 py-0.5 rounded badge-cyan font-semibold'
-                                      : 'text-[var(--text-primary)] font-medium'
-                                  }
-                                >
-                                  {segment}
-                                </span>
+                            <span>{tab.label}</span>
+                            {tab.badge && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase tracking-wider badge-slate">
+                                {tab.badge}
                               </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div
+                      id="panel-lesson"
+                      role="tabpanel"
+                      aria-labelledby="tab-lesson"
+                      className={effectiveTab === 'lesson' ? 'space-y-10' : 'hidden print:block space-y-10'}
+                    >
+                      {activeLesson.sections.map((section, sIdx) => {
+                        const showEqJump =
+                          activeLesson.diagram === 'sq5-eq-screen' &&
+                          /\b(eq|peq)\b/i.test(section.heading);
+                        const showGenericVisualJump =
+                          Boolean(activeLesson.diagram) &&
+                          activeLesson.diagram !== 'sq5-eq-screen' &&
+                          sIdx === activeLesson.sections.length - 1;
+                        return (
+                          <article key={section.heading} className="space-y-5">
+                            <div className="space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+                                  {renderKaraoke(`s${sIdx}-heading`, section.heading)}
+                                </h2>
+
+                                {showEqJump && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveTab('visual')}
+                                    className="no-print inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold badge-cyan hover:brightness-110 transition-all shrink-0"
+                                  >
+                                    <span>Open SQ-5 EQ Screen</span>
+                                    <ArrowRight className="w-3 h-3" />
+                                  </button>
+                                )}
+
+                                {showGenericVisualJump && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveTab('visual')}
+                                    className="no-print inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--accent-cyan)] hover:border-[var(--accent-cyan)]/50 transition-colors shrink-0"
+                                  >
+                                    <span>Open Interactive Visual</span>
+                                    <ArrowRight className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
+
+                              {section.menuPath && section.menuPath.length > 0 && (
+                                <div className="inline-flex flex-wrap items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-mono">
+                                  <Monitor className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0 mr-1" />
+                                  {section.menuPath.map((segment, segIdx) => (
+                                    <span
+                                      key={`${section.heading}-${segment}-${segIdx}`}
+                                      className="inline-flex items-center gap-1.5"
+                                    >
+                                      {segIdx > 0 && (
+                                        <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                                      )}
+                                      <span
+                                        className={
+                                          segIdx === section.menuPath!.length - 1
+                                            ? 'px-2 py-0.5 rounded badge-cyan font-semibold'
+                                            : 'text-[var(--text-primary)] font-medium'
+                                        }
+                                      >
+                                        {segment}
+                                      </span>
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
 
                       <p className="text-[15px] text-[var(--text-secondary)] leading-7 whitespace-pre-line">
                         {renderKaraoke(`s${sIdx}-body`, section.body, true)}
@@ -2368,7 +2409,6 @@ export function CurriculumView({
                     </article>
                   );
                 })}
-              </div>
 
               {activeLesson.relatedMissionId && (
                 <section className="no-print panel-card rounded-2xl p-6 border-[var(--accent-cyan)]/40 bg-gradient-to-br from-[var(--bg-surface)] to-[var(--bg-elevated)] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
@@ -2414,71 +2454,84 @@ export function CurriculumView({
                 </section>
               )}
 
-              <section id="lesson-notes" className="scroll-mt-24 panel-card print-clean rounded-2xl p-5 sm:p-6 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <h2 className="text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
-                      <FileText className="w-4 h-4 text-[var(--accent-cyan)]" />
-                      Personal Lesson Notes
-                    </h2>
-                    <p className="no-print text-xs text-[var(--text-secondary)]">
-                      Jot down church-specific settings, channel numbers, or questions for Sunday
-                      huddles. Included when printing or exporting JSON backups.
-                    </p>
-                  </div>
-
-                  <div className="no-print flex items-center gap-2 shrink-0">
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold ${
-                        hasSavedNote ? 'badge-emerald' : 'badge-slate'
-                      }`}
+              <div className="no-print pt-6 border-t border-[var(--border-subtle)] flex flex-col gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleLessonComplete(activeLesson.id)}
+                    className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors shrink-0 ${
+                      isCompleted
+                        ? 'badge-emerald hover:brightness-105'
+                        : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{isCompleted ? 'Lesson Completed' : 'Mark Lesson Complete'}</span>
+                  </button>
+                  {hasQuizTab && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('quiz')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-cyan)] transition-colors"
                     >
-                      {hasSavedNote && <Check className="w-3 h-3" />}
-                      {hasSavedNote ? 'Saved locally' : 'Auto-saves locally'}
-                    </span>
-                    {noteDraft.trim().length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleNoteChange('')}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-[var(--text-muted)] hover:text-[var(--accent-crimson)] hover:bg-[var(--rose-bg)] transition-colors"
-                        aria-label="Clear lesson notes"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        <span>Clear</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <label htmlFor={`lesson-note-${activeLesson.id}`} className="sr-only">
-                  Personal notes for {activeLesson.title}
-                </label>
-                <textarea
-                  id={`lesson-note-${activeLesson.id}`}
-                  value={noteDraft}
-                  onChange={(e) => handleNoteChange(e.target.value)}
-                  rows={4}
-                  placeholder="Example: Our sanctuary wireless receiver #1 sits on Local socket 1; pastor prefers HPF at 125 Hz..."
-                  className="no-print w-full rounded-xl p-3 text-sm bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)] resize-y leading-relaxed"
-                />
-
-                <div className="hidden print-only">
-                  {noteDraft.trim().length > 0 ? (
-                    <p className="text-xs leading-relaxed whitespace-pre-wrap text-[var(--text-primary)]">
-                      {noteDraft}
-                    </p>
-                  ) : (
-                    <div className="space-y-5 pt-2" aria-hidden="true">
-                      <div className="border-b border-[var(--border-subtle)] h-4" />
-                      <div className="border-b border-[var(--border-subtle)] h-4" />
-                      <div className="border-b border-[var(--border-subtle)] h-4" />
-                    </div>
+                      <span>Optional Quiz</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
                   )}
                 </div>
-              </section>
 
-              {activeLesson.quiz.length > 0 && (
-                <>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                  {prevLesson ? (
+                    <button
+                      type="button"
+                      onClick={() => selectLesson(prevLesson.id)}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl panel-card hover:border-[var(--accent-cyan)]/60 text-xs font-semibold text-[var(--text-primary)] min-w-0 sm:max-w-[48%]"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{prevLesson.shortTitle ?? prevLesson.title}</span>
+                    </button>
+                  ) : (
+                    <div />
+                  )}
+
+                  {nextLesson && (
+                    <button
+                      type="button"
+                      onClick={() => selectLesson(nextLesson.id)}
+                      className="inline-flex items-center justify-end gap-2 px-4 py-2.5 rounded-xl badge-cyan hover:brightness-110 text-xs font-semibold min-w-0 sm:max-w-[48%]"
+                    >
+                      <span className="truncate">Next: {nextLesson.shortTitle ?? nextLesson.title}</span>
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+                  )}
+                </div>
+              </div>
+                    </div>
+
+                    {hasVisualTab && activeLesson.diagram && (
+                      <div
+                        id="panel-visual"
+                        role="tabpanel"
+                        aria-labelledby="tab-visual"
+                        className={effectiveTab === 'visual' ? 'space-y-3' : 'hidden print:block space-y-3'}
+                      >
+                        {activeLesson.diagramTip && (
+                          <p className="no-print flex items-center gap-1.5 text-xs text-[var(--text-muted)] px-1">
+                            <MousePointerClick className="w-3.5 h-3.5 text-[var(--accent-amber)] shrink-0" />
+                            <span>{activeLesson.diagramTip}</span>
+                          </p>
+                        )}
+                        <InteractiveDiagrams kind={activeLesson.diagram} />
+                      </div>
+                    )}
+
+                    {hasQuizTab && (
+                      <div
+                        id="panel-quiz"
+                        role="tabpanel"
+                        aria-labelledby="tab-quiz"
+                        className={effectiveTab === 'quiz' ? 'space-y-6' : 'hidden print:block space-y-6'}
+                      >
                   {activeLesson.learningObjectives.length > 0 && (
                     <details className="no-print rounded-2xl border border-[var(--emerald-border)] bg-[var(--emerald-bg)]/35 group">
                       <summary className="cursor-pointer select-none list-none px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
@@ -2700,56 +2753,79 @@ export function CurriculumView({
                     )}
                   </div>
                 </section>
-                </>
-              )}
+                      </div>
+                    )}
 
-              <div className="no-print pt-6 border-t border-[var(--border-subtle)] flex flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => toggleLessonComplete(activeLesson.id)}
-                    className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors shrink-0 ${
-                      isCompleted
-                        ? 'badge-emerald hover:brightness-105'
-                        : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60'
-                    }`}
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>{isCompleted ? 'Lesson Completed' : 'Mark Lesson Complete'}</span>
-                  </button>
-                  {activeLesson.quiz.length > 0 && (
-                    <span className="text-xs text-[var(--text-muted)]">
-                      Quizzes are optional — move freely between lessons.
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-                  {prevLesson ? (
-                    <button
-                      type="button"
-                      onClick={() => selectLesson(prevLesson.id)}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl panel-card hover:border-[var(--accent-cyan)]/60 text-xs font-semibold text-[var(--text-primary)] min-w-0 sm:max-w-[48%]"
+                    <div
+                      id="panel-overview"
+                      role="tabpanel"
+                      aria-labelledby="tab-overview"
+                      className={effectiveTab === 'overview' ? 'space-y-6' : 'hidden print:block space-y-6'}
                     >
-                      <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{prevLesson.shortTitle ?? prevLesson.title}</span>
-                    </button>
-                  ) : (
-                    <div />
-                  )}
+                      {activeLesson.summaryCard && (
+                        <section className="panel-card rounded-2xl p-5 sm:p-6 space-y-3">
+                          <div className="flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider text-[var(--accent-cyan)]">
+                            <Sparkles className="w-4 h-4 shrink-0" />
+                            <span>5-Minute Quick Card</span>
+                          </div>
+                          <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                            {activeLesson.summaryCard.title}
+                          </h2>
+                          <ul className="space-y-2 text-sm text-[var(--text-secondary)] leading-relaxed">
+                            {activeLesson.summaryCard.points.map((point) => (
+                              <li key={point} className="flex items-start gap-2.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] mt-2 shrink-0" />
+                                <span>{point}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      )}
 
-                  {nextLesson && (
-                    <button
-                      type="button"
-                      onClick={() => selectLesson(nextLesson.id)}
-                      className="inline-flex items-center justify-end gap-2 px-4 py-2.5 rounded-xl badge-cyan hover:brightness-110 text-xs font-semibold min-w-0 sm:max-w-[48%]"
-                    >
-                      <span className="truncate">Next: {nextLesson.shortTitle ?? nextLesson.title}</span>
-                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                    </button>
-                  )}
-                </div>
-              </div>
+                      {activeLesson.learningObjectives.length > 0 && (
+                        <section className="panel-card rounded-2xl p-5 sm:p-6 space-y-3">
+                          <div className="flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider text-[var(--accent-emerald)]">
+                            <Target className="w-4 h-4 shrink-0" />
+                            <span>What You&apos;ll Master ({activeLesson.learningObjectives.length})</span>
+                          </div>
+                          <ul className="space-y-2.5">
+                            {activeLesson.learningObjectives.map((obj) => (
+                              <li
+                                key={obj}
+                                className="flex items-start gap-2.5 text-sm text-[var(--text-primary)] leading-relaxed"
+                              >
+                                <span className="w-4 h-4 rounded-full badge-emerald flex items-center justify-center shrink-0 mt-1">
+                                  <Check className="w-2.5 h-2.5" />
+                                </span>
+                                <span>{obj}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      )}
+
+                      <div className="no-print flex flex-wrap items-center gap-3 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold panel-card hover:border-[var(--accent-cyan)]/60 text-[var(--text-primary)] transition-colors"
+                        >
+                          <Printer className="w-4 h-4 text-[var(--accent-cyan)]" />
+                          <span>Print Lesson Sheet</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('lesson')}
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold badge-cyan hover:brightness-110 transition-all"
+                        >
+                          <span>Start Reading Lesson</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
             </>
           ) : (
             <div className="panel-card rounded-2xl p-10 text-center space-y-3">

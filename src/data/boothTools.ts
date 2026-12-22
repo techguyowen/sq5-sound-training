@@ -140,14 +140,14 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'chk-pwr-1',
     category: 'Power & SLink',
-    text: 'Power on SQ-5, stageboxes (DX168 / AR2412), and wireless rack BEFORE turning on PA amplifiers.',
+    text: 'Power on SQ-5, our AR2412 stagebox, and wireless rack BEFORE turning on PA amplifiers.',
     detail: 'Prevents turn-on thumps through sanctuary mains and subwoofers.',
   },
   {
     id: 'chk-pwr-2',
     category: 'Power & SLink',
     text: 'Verify SLink connection indicator is solid green on the I/O screen.',
-    detail: 'Confirm 96 kHz (DX) or 48 kHz (dSNAKE / AR) sync with zero clock errors.',
+    detail: 'Confirm 48 kHz dSNAKE sync to our AR2412 (auto SRC to SQ-5 96 kHz core) with zero clock errors.',
   },
   {
     id: 'chk-pwr-3',
@@ -216,8 +216,8 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'chk-iem-3',
     category: 'IEMs & SQ4You',
-    text: 'Verify ME-1 / ME-500 hubs are powered and linked properly (AR2412 / AB168 have dedicated ME Monitor ports; DX168 does NOT).',
-    detail: 'If using a DX168 stagebox, connect ME mixers via a separate ME-U / SLink expansion or AR/AB Monitor port, and verify global Direct Out tap is Post-Preamp or Post-EQ.',
+    text: 'Verify our 8 × ME-500 + 3 × ME-1 personal mixers (11 total) are powered and linked via the AR2412 Monitor port.',
+    detail: 'ME-500 (16-ch) covers band/vocals and ME-1 (40-ch) covers Worship Leader, MD, and Drummer via ME-U PoE hub or daisy-chain; confirm global Direct Out tap is Post-Preamp or Post-EQ.',
   },
   {
     id: 'chk-iem-4',
@@ -489,7 +489,7 @@ export const SQ5_QUICK_REF: SQ5QuickRefSection[] = [
       { label: 'Livestream Aux (Aux 3)', detail: 'Set Post-Fader / Post-Delay source tap; OBS / stream encoder handles -14 LUFS integrated metering and -1.0 dBTP true-peak limiting (SQ-5 uses sample-peak dBFS).' },
       { label: 'Comp Threshold Scale', detail: 'SQ-5 compressor thresholds range -46 dB to +18 dB where 0 dB = -18 dBFS nominal operating level.' },
       { label: 'AMM Automixer Path', detail: 'Utility > AMM on hardware (2×24 or 1×48 D-Classic gain sharing). Assign spoken mics only—never singing vocals.' },
-      { label: 'ME-1 / ME-500 Stage Boxes', detail: 'Use AR2412 / AB168 Monitor ports (DX168 has NO ME port) with global Direct Out tap set to Post-Preamp or Post-EQ.' },
+      { label: 'Our Stagebox & ME Rig', detail: 'AR2412 (24×12, 48 kHz dSNAKE, dedicated Monitor port) feeds 8 × ME-500 (band/vocals) + 3 × ME-1 (WL, MD, Drummer) with global Direct Out tap at Post-Preamp or Post-EQ. (Note: DX168 has NO ME port.)' },
     ],
   },
   {
@@ -804,7 +804,7 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     shortLabel: 'Digital Stagebox Port',
     category: 'Cables & Stage',
     plainEnglish:
-      'Allen & Heath’s smart digital snake port on the rear of the SQ-5. One shielded STP EtherCON cable carries up to 128 channels of audio to stageboxes (DX168 at 96 kHz; AR2412/AB168 at 48 kHz) instead of a thick copper snake.',
+      'Allen & Heath’s smart digital snake port on the rear of the SQ-5. One shielded STP EtherCON cable carries up to 128 channels of audio to stageboxes—our church runs an AR2412 (24×12, 48 kHz dSNAKE with automatic sample-rate conversion to 96 kHz and a dedicated Monitor port for our 8 × ME-500 + 3 × ME-1 mixers).',
     sundayExample:
       'Before line check starts, glance at the I/O screen to verify the green SLink link indicator is solid—confirming clean sync to your stagebox.',
   },
@@ -1009,11 +1009,11 @@ export const TRANSLATOR_ENTRIES: TranslatorEntry[] = [
   {
     id: 'tr-stagebox',
     concept: 'Digital Stagebox Link',
-    sq5Term: 'SLink (DX168 96 kHz; AR/AB 48 kHz)',
+    sq5Term: 'SLink (our AR2412 48 kHz dSNAKE; DX168 96 kHz)',
     x32Term: 'AES50 A/B (S16 / S32 / DL32)',
     quTerm: 'dSNAKE (AB168 / AR2412)',
     analogYamahaTerm: 'Dante (Rio / Tio) / Analog Copper Snake',
-    whyItMatters: 'Always use shielded STP EtherCON cabling; DX168 has NO dedicated ME Monitor port.',
+    whyItMatters: 'Use shielded STP EtherCON cabling; our AR2412 includes a dedicated ME Monitor port (DX168 does NOT).',
   },
   {
     id: 'tr-io-patching',
@@ -1259,8 +1259,8 @@ export const MENTOR_HUDDLE_CARDS: MentorHuddleCard[] = [
       },
       {
         minute: '6:00–9:00',
-        prompt: 'Compare routing & stageboxes: I/O screen patches 1×1 per socket (no X32 blocks-of-8 limit!). Point out SLink (DX168 = 96 kHz, NO ME Monitor port; AR2412/AB168 = 48 kHz with dedicated ME port). Walk the canonical shared 12 Aux/Group pool: Aux 1–2 IEMs Pre-Fader (Post-EQ), Aux 3 Livestream Post-Fader (Post-Delay), 3 Stereo Matrices.',
-        check: 'Tech inspects I/O > Inputs/Outputs and identifies DX168 vs. AR2412 ME-port differences.',
+        prompt: 'Compare routing & stageboxes: I/O screen patches 1×1 per socket (no X32 blocks-of-8 limit!). Point out our church’s AR2412 (24×12, 48 kHz dSNAKE with auto SRC to 96 kHz and a dedicated ME Monitor port feeding our 8 × ME-500 + 3 × ME-1 mixers; note DX168 runs 96 kHz DX with NO ME port). Walk the canonical shared 12 Aux/Group pool: Aux 1–2 IEMs Pre-Fader (Post-EQ), Aux 3 Livestream Post-Fader (Post-Delay), 3 Stereo Matrices.',
+        check: 'Tech inspects I/O > Inputs/Outputs and identifies our AR2412 Monitor port vs. DX168.',
       },
       {
         minute: '9:00–12:00',
@@ -1282,15 +1282,15 @@ export const MENTOR_HUDDLE_CARDS: MentorHuddleCard[] = [
     audience: 'Transitioning Tech',
     goal: 'Certify a Lead Tech on SLink/ME topology checks, 3-tier Scene safety locks, and a foolproof Virtual Soundcheck (USB-B) round-trip back to Sunday Live.',
     gearNeeded: [
-      'SQ-5 connected to stagebox (DX168 or AR2412)',
+      'SQ-5 connected to our AR2412 stagebox (+ 8 × ME-500, 3 × ME-1)',
       'Laptop with DAW multitrack session via rear USB-B (optional dry run)',
       'USB 3.0 flash drive formatted inside SQ-5 (Utility > USB Utility)',
     ],
     steps: [
       {
         minute: '0:00–3:00',
-        prompt: 'Verify I/O > SLink status indicator is solid green with zero clock errors over shielded STP EtherCON cable. Confirm DX168 runs 96 kHz with NO dedicated ME Monitor port (verify AR2412/AB168 or ME-U handles any ME-1/ME-500 hubs, and confirm Direct Out tap is Post-Preamp or Post-EQ).',
-        check: 'Solid green SLink sync confirmed; ME-1/ME-500 path verified without assuming a DX168 ME port.',
+        prompt: 'Verify I/O > SLink status indicator is solid green with zero clock errors over shielded STP EtherCON cable. Confirm our AR2412 (48 kHz dSNAKE) Monitor port feeds the 8 × ME-500 + 3 × ME-1 personal mixers (via ME-U PoE hub or daisy-chain) with Direct Out tap at Post-Preamp or Post-EQ. (Note: DX168 lacks a dedicated ME port.)',
+        check: 'Solid green SLink sync confirmed; AR2412 Monitor port feeding 11 ME units verified.',
       },
       {
         minute: '3:00–6:00',

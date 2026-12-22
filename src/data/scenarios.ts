@@ -453,11 +453,11 @@ export const CRISIS_SCENARIOS: CrisisScenario[] = [
       start: {
         id: 'start',
         situation:
-          'Ch 1 (Local 1 Pastor), Ch 2 (Local 2 Wired SM58 Backup), and Ch 12 (Local 15 Media PC) still work, but Ch 3–11 on the DX168 stagebox are completely dead. On the rear of the SQ-5, the SLink LED is dark/off (note: flashing red/yellow indicates a firmware or mode mismatch rather than an unplugged cable).',
+          'Ch 1 (Local 1 Pastor), Ch 2 (Local 2 Wired SM58 Backup), and Ch 12 (Local 15 Media PC) still work, but Ch 3–11 on the AR2412 stagebox are completely dead. On the rear of the SQ-5, the SLink LED is dark/off (note: flashing red/yellow indicates a firmware or mode mismatch rather than an unplugged cable).',
         consoleReadout: [
           { label: 'Rear SLink LED', value: 'Dark / Off (No Link)', status: 'alert' },
           { label: 'Local Inputs (Ch 1, 2, 12)', value: 'Active', status: 'ok' },
-          { label: 'I/O Screen Warning', value: 'DX168 Disconnected', status: 'alert' },
+          { label: 'I/O Screen Warning', value: 'AR2412 Disconnected', status: 'alert' },
         ],
         choices: [
           {
@@ -474,7 +474,7 @@ export const CRISIS_SCENARIOS: CrisisScenario[] = [
           },
           {
             id: 'c-check-power-cable',
-            label: 'Take 2 seconds to check the booth rear SLink port first, then grab a spare STP EtherCON cable to check DX168 power and stagebox port',
+            label: 'Take 2 seconds to check the booth rear SLink port first, then grab a spare STP EtherCON cable to check AR2412 power and stagebox port',
             nextNodeId: 'inspect-stagebox',
             isOptimal: true,
             feedback: 'Physical layer first—starting with a 2-second check at the booth rear before walking onstage saves precious time.',
@@ -484,9 +484,9 @@ export const CRISIS_SCENARIOS: CrisisScenario[] = [
       'inspect-stagebox': {
         id: 'inspect-stagebox',
         situation:
-          'The booth rear plug is seated firmly, so you walk straight to the stage. DX168 power is solid green, but a midweek volunteer had temporarily swapped in an unshielded office Cat5e patch cable (missing a locking EtherCON shell)—and a musician tripped over it, snapping the plastic tab and yanking it halfway out!',
+          'The booth rear plug is seated firmly, so you walk straight to the stage. AR2412 power is solid green, but a midweek volunteer had temporarily swapped in an unshielded office Cat5e patch cable (missing a locking EtherCON shell)—and a musician tripped over it, snapping the plastic tab and yanking it halfway out!',
         consoleReadout: [
-          { label: 'DX168 Power', value: 'ON (Green)', status: 'ok' },
+          { label: 'AR2412 Power', value: 'ON (Green)', status: 'ok' },
           { label: 'Stagebox Cable', value: 'Unshielded Office Cat5e (Broken Tab)', status: 'alert' },
         ],
         choices: [
@@ -517,7 +517,7 @@ export const CRISIS_SCENARIOS: CrisisScenario[] = [
           resolved: false,
           rating: 'Needs Review',
           summary: 'Software changes cannot fix a physical SLink stagebox disconnection.',
-          rootCause: 'A loose, unshielded office Cat5e cable disconnected the DX168 from SLink (rear LED dark/off).',
+          rootCause: 'A loose, unshielded office Cat5e cable disconnected the AR2412 from SLink (rear LED dark/off).',
           preventionTip: 'Check the rear SLink LED first (dark/off = physical link loss; flashing red/yellow = firmware mismatch), check booth rear port in 2 seconds, then check stagebox power and swap to shielded STP EtherCON.',
         },
       },
@@ -540,16 +540,16 @@ export const CRISIS_SCENARIOS: CrisisScenario[] = [
       'gold-slink': {
         id: 'gold-slink',
         situation:
-          'You mute LR + IEMs, click in the spare shielded EtherCON cable cleanly at both ends, watch the SLink LED lock solid green at 96 kHz in 3 seconds, and unmute. Every stage channel returns dead-quiet and rock-solid.',
+          'You mute LR + IEMs, click in the spare shielded EtherCON cable cleanly at both ends, watch the SLink LED lock solid green at 48 kHz dSNAKE in 3 seconds, and unmute. Every stage channel returns dead-quiet and rock-solid.',
         consoleReadout: [
-          { label: 'SLink Status', value: 'LOCKED 96 kHz (GREEN)', status: 'ok' },
+          { label: 'SLink Status', value: 'LOCKED 48 kHz dSNAKE (GREEN)', status: 'ok' },
           { label: 'Cable Type', value: 'Shielded STP EtherCON', status: 'ok' },
         ],
         outcome: {
           resolved: true,
           rating: 'Gold',
-          summary: 'Fast booth-first physical triage and safe mute-before-relink swap restored full 96 kHz stagebox audio permanently.',
-          rootCause: 'An unshielded office Cat5e cable substituted midweek was kicked loose at the DX168.',
+          summary: 'Fast booth-first physical triage and safe mute-before-relink swap restored full AR2412 stagebox audio permanently.',
+          rootCause: 'An unshielded office Cat5e cable substituted midweek was kicked loose at the AR2412.',
           preventionTip: 'Always run shielded STP EtherCON cabling for SLink under cable ramps, and know the rear LED cues: dark/off = link lost; flashing red/yellow = firmware mismatch.',
         },
       },
@@ -641,7 +641,7 @@ export const CRISIS_SCENARIOS: CrisisScenario[] = [
           resolved: true,
           rating: 'Gold',
           summary: 'Safe, instant elimination of the 60 Hz ground loop right at the stage DI box using Talkback rehearsal comms.',
-          rootCause: 'Ground potential difference between the AC-powered pedalboard outlet and the DX168/audio rack.',
+          rootCause: 'Ground potential difference between the AC-powered pedalboard outlet and the AR2412/audio rack.',
           preventionTip: 'Keep quality transformer-isolated DIs (e.g., Radial J48) onstage—some budget active DIs lose their +48V return path when ground-lifted and require a 9V battery or transformer isolation instead.',
         },
       },
@@ -888,7 +888,7 @@ export const CRISIS_SCENARIOS: CrisisScenario[] = [
     urgency: 'Critical',
     timeContext: '8:15 AM — worship team ready for soundcheck',
     summary:
-      'Every musician is plugged into the DX168 stagebox and playing, SLink is solid green, yet Channels 1–12 show ZERO signal on the SQ-5!',
+      'Every musician is plugged into the AR2412 stagebox and playing, SLink is solid green, yet Channels 1–12 show ZERO signal on the SQ-5!',
     startNodeId: 'start',
     nodes: {
       start: {
@@ -896,7 +896,7 @@ export const CRISIS_SCENARIOS: CrisisScenario[] = [
         situation:
           'SLink is locked green and stagebox power is solid—yet not a single input meter flickers when the band plays. On the Processing screen, you notice Ch 1–12 show digital Trim controls instead of analog Preamp Gain and +48V!',
         consoleReadout: [
-          { label: 'SLink Status', value: 'LOCKED 96 kHz (GREEN)', status: 'ok' },
+          { label: 'SLink Status', value: 'LOCKED 48 kHz dSNAKE (GREEN)', status: 'ok' },
           { label: 'Ch 1–12 Processing', value: 'Digital Trim (No Gain / +48V)', status: 'alert' },
           { label: 'USB Mode (OBS Stream)', value: 'USB-B (Active — Normal)', status: 'ok' },
         ],

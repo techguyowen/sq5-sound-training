@@ -532,9 +532,9 @@ export const SQ5_LESSONS: Lesson[] = [
         'If a voice sounds muffled or boxy, gently cut Low-Mid (LM, 200–400 Hz) by -3 dB instead of cranking volume.',
       ],
     },
-    diagram: 'audio-ear-lab',
+    diagram: 'sq5-eq-screen',
     diagramTip:
-      'Select Speech Formant, click Play Audio at low volume, and toggle A/B Bypass while adjusting HPF and Low-Mid cuts to hear muddy rumble clear up without raising volume.',
+      'Tap HF, HM, LM, or LF (or drag a colored dot), toggle HPF at 100 Hz, and try the Pastor Speech preset to see how the SQ-5 EQ screen shapes tone.',
     learningObjectives: [
       'Navigate the 8 physical screen keys below the display (living on Processing and Meters) and use Touch & Turn below Talk and the 12-segment meter.',
       'Separate Preamp Gain (set at soundcheck) from the Fader (ridden during service).',
@@ -570,7 +570,7 @@ export const SQ5_LESSONS: Lesson[] = [
           },
           {
             title: 'Set Gain into healthy green / soft amber',
-            detail: 'Turn upper-left Preamp Gain until loud phrases kiss yellow/amber without lighting the red Pk LED (which triggers at -3 dBFS, 3 dB before clip). (Foundations note: Local 0..+60 dB, DX168 +5..+60 dB; USB-patched channels use Digital Trim -24..+24 dB instead of Gain/+48V.)',
+            detail: 'Turn upper-left Preamp Gain until loud phrases kiss yellow/amber without lighting the red Pk LED (which triggers at -3 dBFS, 3 dB before clip). (Foundations note: Local 0..+60 dB, AR2412/DX168 +5..+60 dB; USB-patched channels use Digital Trim -24..+24 dB instead of Gain/+48V.)',
           },
           {
             title: 'Park Gain and ride Faders',
@@ -878,14 +878,14 @@ export const SQ5_LESSONS: Lesson[] = [
           '48 full-processing input channels running natively at 96kHz.',
           'Sub-0.7ms latency keeps vocalists\' bone-conducted voice tight in IEMs (comb-filtering grows noticeable above ~2–3ms).',
           'Phase-coherent summing across parallel Audio Groups for natural punch.',
-          'High-precision sample rate conversion on SLink when running 48kHz dSNAKE stageboxes (AR2412/AB168).',
+          'High-precision sample rate conversion on SLink when running 48kHz dSNAKE stageboxes (like our AR2412 or AB168).',
         ],
         sq5Tip:
           'If a singer says their voice sounds robotic or hollow in IEMs, check for an accidental external insert or double-routed Matrix — not the SQ-5\'s <0.7ms core.',
       },
       {
         heading: 'Exact Channel Strip Processing Order',
-        body: 'Audio flows strictly left-to-right: Preamp (switchable -20 dB Pad, +48V, analog Gain [Local 0..+60 dB, DX168 +5..+60 dB], Polarity, Digital Trim [-24..+24 dB on USB/digital-patched channels, replacing analog Gain/+48V]) → HPF → Gate → Insert → 4-Band PEQ → Compressor → Channel Delay → AMM → Fader & Mute → Buses. Fixing problems upstream keeps every downstream processor accurate.',
+        body: 'Audio flows strictly left-to-right: Preamp (switchable -20 dB Pad, +48V, analog Gain [Local 0..+60 dB, AR2412/DX168 +5..+60 dB], Polarity, Digital Trim [-24..+24 dB on USB/digital-patched channels, replacing analog Gain/+48V]) → HPF → Gate → Insert → 4-Band PEQ → Compressor → Channel Delay → AMM → Fader & Mute → Buses. Fixing problems upstream keeps every downstream processor accurate.',
         menuPath: ['Processing', 'Preamp / Gate / PEQ / Comp'],
         steps: [
           {
@@ -920,7 +920,7 @@ export const SQ5_LESSONS: Lesson[] = [
           headers: ['Destination', 'Official Tap Options', 'Church Standard', 'Why It Matters'],
           rows: [
             ['Aux Sends (IEMs, Wedges, Stream)', 'Post-Preamp, Post-EQ, Post-Comp, Post-Delay', 'IEMs: Post-EQ (Pre-Fader)\nStream / FX: Post-Delay (Post-Fader)', 'No Post-HPF option on Aux; musicians get clean EQ without FOH comp pumping.'],
-            ['Direct Outs (Routing > Dir Out, GLOBAL)', 'Post-Preamp, Post-HPF, Post-Gate, Post-EQ, Post-Comp, Post Delay / AMM', 'Post-Preamp (Follow Fader/Mute OFF)', 'Setting applies to all 48 inputs globally — ideal for VSC and ME-1/ME-500 feeds.'],
+            ['Direct Outs (Routing > Dir Out, GLOBAL)', 'Post-Preamp, Post-HPF, Post-Gate, Post-EQ, Post-Comp, Post Delay / AMM', 'Post-Preamp (Follow Fader/Mute OFF)', 'Setting applies to all 48 inputs globally — ideal for VSC and our 8 × ME-500 + 3 × ME-1 feeds.'],
           ],
         },
         steps: [
@@ -1046,7 +1046,7 @@ export const SQ5_LESSONS: Lesson[] = [
     personas: ['experienced'],
     diagram: 'slink-topology',
     diagramTip:
-      'Click between stagebox setups (DX168 at 96 kHz vs. AR2412/AB168 at 48 kHz) to compare sample rates, EtherCON STP cabling, and why only AR/AB boxes include an ME Monitor port.',
+      'Click between stagebox setups (our AR2412 at 48 kHz dSNAKE vs. DX168 at 96 kHz DX) to compare sample rates, EtherCON STP cabling, and why only AR/AB boxes include an ME Monitor port.',
     learningObjectives: [
       'Patch any physical socket (Local 16 in / 14 out, SLink, USB, I/O Port) 1×1 to any channel or bus.',
       'Compare SLink protocol ceilings: gigaACE 128×128, DX 32×32/port (64×32 via DX Hub), dSNAKE 40×40 (48kHz), and GX 48×16.',
@@ -1072,7 +1072,7 @@ export const SQ5_LESSONS: Lesson[] = [
       },
       {
         heading: 'SLink 128×128 Protocols & Cabling Ceilings',
-        body: 'Built-in SLink auto-detects ONE protocol at a time — you cannot mix 96 kHz DX and 48 kHz dSNAKE on one cable. Add an optional I/O Port card for a second protocol: M-SQ-SLINK is 128×128, while Dante, Waves V3, and MADI cards are 64×64. Note: DX168 has NO ME Monitor port (see Lesson 9 for ME-1/ME-500 topologies). Always use shielded STP Cat5e/Cat6 with locking metal EtherCON shells (<100 m max, <80 m for stranded cable) to drain stage ESD static.',
+        body: 'Our church runs an Allen & Heath AR2412 stagebox (24 XLR in, 12 XLR out, 48 kHz dSNAKE with automatic sample-rate conversion to the SQ-5\'s 96 kHz core) and a dedicated Monitor port feeding our 8 × ME-500 and 3 × ME-1 mixers. Built-in SLink auto-detects ONE protocol at a time — you cannot mix 96 kHz DX and 48 kHz dSNAKE on one cable. Add an optional I/O Port card for a second protocol: M-SQ-SLINK is 128×128, while Dante, Waves V3, and MADI cards are 64×64. Note: unlike our AR2412, a DX168 has NO ME Monitor port (see Lesson 9 for ME-1/ME-500 topologies). Always use shielded STP Cat5e/Cat6 with locking metal EtherCON shells (<100 m max, <80 m for stranded cable) to drain stage ESD static.',
         menuPath: ['I/O', 'Inputs', 'Input Channel', 'SLink'],
         specTable: {
           headers: ['Protocol / Box', 'Rate & Ceiling', 'I/O & Cascading', 'ME-1 / ME-500 Compatible?'],
@@ -1080,7 +1080,7 @@ export const SQ5_LESSONS: Lesson[] = [
             ['gigaACE (SQ-to-SQ)', '96kHz — 128×128', 'Console-to-console digital split', 'Via 2nd SLink card or GX/AR port'],
             ['DX168 (DX)', '96kHz — 32×32/port (64×32 via DX Hub)', '16×8; cascade 2× DX168 (4× via DX Hub)', 'NO ME port! Needs AR/AB, GX4816, or 2nd SLink'],
             ['GX4816 (GX)', '96kHz — 48×16', '48×16 single-cable + 2× DX ports', 'YES — DX2 socket supports ME mode'],
-            ['AR2412 / AB168 (dSNAKE)', '48kHz — 40×40', 'AR 24×12 (+AB/AR84); AB 16×8 (+AR84)', 'YES — dedicated Monitor / ME port'],
+            ['AR2412 / AB168 (dSNAKE) — Our Rig: AR2412', '48kHz — 40×40 (SRC to 96kHz)', 'AR 24×12 (+AB/AR84); AB 16×8 (+AR84)', 'YES — dedicated Monitor / ME port'],
           ],
         },
         commonMistake:
@@ -1376,7 +1376,7 @@ export const SQ5_LESSONS: Lesson[] = [
           rows: [
             ['Stereo Aux IEM', '1 Stereo Aux + 2 outputs (L/R)', 'Wide panning, lower volume & fatigue', 'Up to 6–8 players directly on SQ-5'],
             ['Mono Aux IEM', '1 Mono Aux + 1 output', 'Stacked center, faster fatigue', 'Tight output budgets / floor wedges'],
-            ['ME-1 / ME-500', '0 Auxes used (Direct Outs)', '16- or 40-ch stereo personal mix', 'Teams needing 5+ mixes or >8 apps'],
+            ['ME-1 / ME-500 (Our Rig: 8 × ME-500, 3 × ME-1)', '0 Auxes used (Direct Outs)', '16- or 40-ch stereo personal mix', '11 total via AR2412 Monitor port'],
           ],
         },
         commonMistake:
@@ -1426,11 +1426,11 @@ export const SQ5_LESSONS: Lesson[] = [
           },
         ],
         sundayNote:
-          'Once a worship team exceeds 6–8 combined app seats, step up to hardware ME-1 or ME-500 personal mixers.',
+          'Our church bypasses the 8-app cap with 11 hardware personal mixers: 8 × ME-500 (16-ch knob-per-channel for band/vocals) + 3 × ME-1 (40-ch LCD for Worship Leader, MD, and Drummer).',
       },
       {
         heading: 'ME-1 / ME-500 Integration & DX168 Topology Warning',
-        body: 'ME-1 (40 ch) and ME-500 (16 ch) eliminate Wi-Fi limits and free all 12 Mix buses. IMPORTANT: A DX168 has NO ME Monitor port and cannot share one SLink cable directly with ME-1/ME-500! Connect ME units via an AR2412/AB168 Monitor port, a GX4816 DX2/ME port, or a second SLink Option Card (typically through an ME-U PoE hub).',
+        body: 'Our church runs 8 × ME-500 (16-ch knob-per-channel for most band and vocal positions) plus 3 × ME-1 (40-ch LCD with custom groups and talkback for Worship Leader, MD, and Drummer) — 11 total units fed from our AR2412\'s dedicated Monitor port (via an ME-U PoE hub or daisy-chain). They eliminate Wi-Fi limits and free all 12 Mix buses. IMPORTANT: Unlike our AR2412, a DX168 has NO ME Monitor port and cannot share one SLink cable directly with ME-1/ME-500; you need an AR2412/AB168 Monitor port, a GX4816 DX2/ME port, or a second SLink Option Card.',
         menuPath: ['I/O', 'Outputs', 'Direct Out', 'SLink'],
         steps: [
           {
@@ -2228,7 +2228,7 @@ export const SQ5_LESSONS: Lesson[] = [
         body: 'Seeing "USB 1" and a "Digital Trim" (-24..+24 dB) knob on Channel 1\'s Preamp block on Sunday morning (replacing analog Gain and +48V!) instantly proves the desk was left in VSC mode from mid-week practice. Recalling your live I/O patch library restores every stage/local socket and its saved analog Gain immediately — and keeps USB-B streaming uninterrupted if OBS uses USB-B (whereas storing or loading a Show will interrupt live USB-B audio!).',
         menuPath: ['I/O', 'Inputs', 'Input Channel', 'SLink'],
         commonMistake:
-          'Troubleshooting the DX168 stagebox on Sunday morning when the inputs are simply left patched to USB 1–32 from Thursday night training.',
+          'Troubleshooting the AR2412 stagebox on Sunday morning when the inputs are simply left patched to USB 1–32 from Thursday night training.',
       },
     ],
     quiz: [
@@ -2332,7 +2332,7 @@ export const SQ5_LESSONS: Lesson[] = [
       },
       {
         heading: 'Coming from Allen & Heath Qu (Fixed Layers & dSNAKE → Custom 96 kHz)',
-        body: 'Moving up from Qu-16/24/32 or Qu-Pac feels instantly familiar — with huge upgrades. Qu locks you into fixed 1:1 Input/Mix layers, fixed Mix/Group allocation, and 4 FX engines. SQ-5 unlocks 6 freely customized Layers (A–F), 12 configurable stereo Aux/Group flexi-mixes, 8 stereo RackExtra FX engines/returns, and 96 kHz XCVI (<0.7 ms latency). Even better: existing Qu AR2412 / AB168 / AR84 stageboxes reuse straight on SLink in 48 kHz dSNAKE mode (just remember you cannot mix 48 kHz dSNAKE and 96 kHz DX168 on the same SLink cable!).',
+        body: 'Moving up from Qu-16/24/32 or Qu-Pac feels instantly familiar — with huge upgrades. Qu locks you into fixed 1:1 Input/Mix layers, fixed Mix/Group allocation, and 4 FX engines. SQ-5 unlocks 6 freely customized Layers (A–F), 12 configurable stereo Aux/Group flexi-mixes, 8 stereo RackExtra FX engines/returns, and 96 kHz XCVI (<0.7 ms latency). Even better: existing Qu AR2412 / AB168 / AR84 stageboxes (like our AR2412) reuse straight on SLink in 48 kHz dSNAKE mode (just remember you cannot mix 48 kHz dSNAKE and 96 kHz DX168 on the same SLink cable!).',
         menuPath: ['Setup', 'Mixer Config', 'Bus Config'],
         specTable: {
           headers: ['Qu Concept', 'SQ-5 Equivalent', 'Key Difference to Watch'],

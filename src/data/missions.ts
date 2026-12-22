@@ -663,7 +663,7 @@ export const SIMULATOR_MISSIONS: SimulatorMission[] = [
           screenTab: 'io',
           ioSubTab: 'inputs',
           cueText: 'Restore "Sunday Live" input patch.',
-          whyText: 'Local 1/2/15 + SLink 1–9 matches our real Sunday booth and DX168 stagebox wiring.',
+          whyText: 'Local 1/2/15 + SLink 1–9 matches our real Sunday booth and AR2412 stagebox wiring.',
         },
         isSatisfied: (state) => isSundayLivePatchRestored(state),
       },
@@ -882,13 +882,13 @@ export const SIMULATOR_MISSIONS: SimulatorMission[] = [
       {
         id: 'iem-direct-out-tap',
         instruction:
-          'Optional global check: confirm Global Direct Out Tap is Post-Preamp for ME-1 personal mixers / recording.',
+          'Optional global check: confirm Global Direct Out Tap is Post-Preamp for our ME-500 / ME-1 personal mixers / recording.',
         hint: 'Separately from Aux 1’s bus tap, check Global Direct Out Tap in Routing and switch it from Post-Delay to Post-Preamp.',
         guide: {
           target: 'routing-panel',
           screenTab: 'routing',
           cueText: 'Confirm Direct Out Tap = Post-Preamp.',
-          whyText: 'Post-Preamp keeps ME-1 personal mixers and multitracks free of FOH EQ or comp shifts.',
+          whyText: 'Post-Preamp keeps our 8 × ME-500 + 3 × ME-1 mixers and multitracks free of FOH EQ or comp shifts.',
         },
         isSatisfied: (state) => state.directOutTap === 'Post-Preamp',
       },
@@ -911,7 +911,7 @@ export const SIMULATOR_MISSIONS: SimulatorMission[] = [
       },
     ],
     completionNote:
-      'Safe monitor mix ready! Aux 1 sends sit in -12 to 0 dB with Ch 3 locked Pre-Fader, Aux 1 Master is unmuted, Aux 1 taps Post-EQ, Global Direct Out Tap is verified Post-Preamp for ME-1/recording, and you returned cleanly to LR.',
+      'Safe monitor mix ready! Aux 1 sends sit in -12 to 0 dB with Ch 3 locked Pre-Fader, Aux 1 Master is unmuted, Aux 1 taps Post-EQ, Global Direct Out Tap is verified Post-Preamp for our ME-500/ME-1 mixers & recording, and you returned cleanly to LR.',
   },
   {
     id: 'lab-livestream-bus-output',
@@ -1877,7 +1877,7 @@ export const SIMULATOR_MISSIONS: SimulatorMission[] = [
         id: 'diag-sm-slink',
         instruction:
           'Trace the silent meters on I/O Inputs: restore Ch 3 (Lead Vocal) to SLink socket 1 and Ch 5 (Acoustic DI) to SLink socket 3.',
-        hint: 'Lead Vocal plugs into DX168 socket 1 and Acoustic DI into socket 3—fix both Source (Local → SLink) and exact Socket #.',
+        hint: 'Lead Vocal plugs into AR2412 socket 1 and Acoustic DI into socket 3—fix both Source (Local → SLink) and exact Socket #.',
         guide: {
           target: 'io-inputs',
           screenTab: 'io',

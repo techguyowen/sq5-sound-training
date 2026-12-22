@@ -235,7 +235,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
             [
               'EtherCON (Shielded Cat5e/Cat6)',
               'A rugged computer network cable armored inside a locking round XLR-style metal shell.',
-              'Connects the SQ-5 SLink port in the booth to the digital stagebox (like a DX168 or AR2412) on stage.',
+              'Connects the SQ-5 SLink port in the booth to our digital stagebox (AR2412, 24×12 over 48 kHz dSNAKE) on stage.',
             ],
           ],
         },
@@ -894,7 +894,7 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
         ],
         menuPath: ['Processing Screen', 'Preamp Tab', 'Gain / Pad / 48V / Polarity'],
         sq5Tip:
-          'SQ-5 preamps do NOT have an automatic seamless pad. Local inputs (0 to +60 dB), DX168 stageboxes (+5 to +60 dB), and AR/AB/GX stageboxes all use an explicit switchable -20 dB Pad button on Processing > Preamp. Engage the Pad button manually whenever a hot line-level keyboard, drum module, or loud DI still clips even near minimum gain.',
+          'SQ-5 preamps do NOT have an automatic seamless pad. Local inputs (0 to +60 dB), our AR2412 stagebox (+5 to +60 dB), and DX168/AB/GX boxes all use an explicit switchable -20 dB Pad button on Processing > Preamp. Engage the Pad button manually whenever a hot line-level keyboard, drum module, or loud DI still clips even near minimum gain.',
         sundayNote:
           'Sunday Shortcut: Mute or pull the fader down, press amber PAFL, dial Gain until loud singing kisses yellow 0 dB with no red Peak flashes, turn PAFL off, and mix with faders near 0 dB.',
       },

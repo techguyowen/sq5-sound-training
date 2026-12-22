@@ -29,6 +29,7 @@ const VALID_LEVELS: ReadonlySet<LessonLevel> = new Set([
 const VALID_DIAGRAM_KINDS: ReadonlySet<DiagramKind> = new Set([
   'signal-flow',
   'eq-bands',
+  'sq5-eq-screen',
   'compressor',
   'sq5-panels',
   'cables-plugs',

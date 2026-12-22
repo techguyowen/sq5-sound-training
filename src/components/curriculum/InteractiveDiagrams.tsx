@@ -29,6 +29,7 @@ import {
   SermonMediaHandoffDiagram,
 } from './ConceptDiagramsExtra';
 import { CablesPlugsDiagram, SendsOnFadersDiagram, SQ5PanelsDiagram } from './HardwareDiagrams';
+import { SQ5EqPreview } from './SQ5EqPreview';
 
 export { InlineSectionVisual };
 
@@ -779,6 +780,8 @@ export function InteractiveDiagrams({ kind }: InteractiveDiagramsProps) {
       return <SermonMediaHandoffDiagram />;
     case 'gain-stage-ladder':
       return <GainStageLadderDiagram />;
+    case 'sq5-eq-screen':
+      return <SQ5EqPreview />;
     default: {
       const _exhaustive: never = kind;
       return _exhaustive;

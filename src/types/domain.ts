@@ -31,7 +31,8 @@ export type DiagramKind =
   | 'power-commission-flow'
   | 'platform-translator-map'
   | 'sermon-media-handoff'
-  | 'gain-stage-ladder';
+  | 'gain-stage-ladder'
+  | 'sq5-eq-screen';
 
 export type InlineVisualKind =
   | 'talkback-routing'
