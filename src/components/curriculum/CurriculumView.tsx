@@ -18,6 +18,8 @@ import {
   Monitor,
   MousePointerClick,
   PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pause,
   Play,
   Printer,
@@ -485,7 +487,21 @@ export function CurriculumView({
   const [levelFilter, setLevelFilter] = useState<LessonLevel | 'All'>(initialLevel);
   const [savedOnly, setSavedOnly] = useState(false);
   const [query, setQuery] = useState('');
-  const [outlineOpen, setOutlineOpen] = useState(true);
+  const [outlineOpen, setOutlineOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('sq5-outline-open');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('sq5-outline-open', String(outlineOpen));
+    } catch {
+      // ignore storage errors
+    }
+  }, [outlineOpen]);
   const [filtersOpen, setFiltersOpen] = useState(
     () => initialLevel !== 'All',
   );
@@ -1400,7 +1416,21 @@ export function CurriculumView({
 
   const renderOutlineContent = () => (
     <div className="flex flex-col flex-1 min-h-0 h-full">
-      <div className="p-3.5 border-b border-[var(--border-subtle)] space-y-2.5">
+      <div className="p-3 border-b border-[var(--border-subtle)] space-y-2.5">
+        <div className="hidden lg:flex items-center justify-between px-0.5">
+          <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            Course Outline
+          </span>
+          <button
+            type="button"
+            onClick={() => setOutlineOpen(false)}
+            className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors"
+            aria-label="Collapse lesson outline"
+            title="Collapse sidebar"
+          >
+            <PanelLeftClose className="w-3.5 h-3.5" />
+          </button>
+        </div>
         <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
           <button
             type="button"
@@ -1693,10 +1723,25 @@ export function CurriculumView({
       </div>
 
       <div className="flex flex-col lg:flex-row items-start gap-5">
-        {outlineOpen && (
-          <aside className="no-print hidden lg:flex w-64 shrink-0 sticky top-[4.25rem] max-h-[calc(100vh-5.25rem)] min-h-0 panel-card rounded-2xl overflow-hidden flex-col">
+        {outlineOpen ? (
+          <aside className="no-print hidden lg:flex w-64 shrink-0 sticky top-[4.25rem] max-h-[calc(100vh-5.25rem)] min-h-0 panel-card rounded-2xl overflow-hidden flex-col transition-all duration-200">
             {renderOutlineContent()}
           </aside>
+        ) : (
+          <div className="no-print hidden lg:flex shrink-0 sticky top-[4.25rem] flex-col items-center">
+            <button
+              type="button"
+              onClick={() => setOutlineOpen(true)}
+              aria-label="Expand lesson outline"
+              title="Expand lesson outline"
+              className="panel-card rounded-xl p-2.5 flex flex-col items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-cyan)] hover:border-[var(--accent-cyan)]/50 transition-colors"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+              <span className="text-[10px] font-mono font-semibold uppercase tracking-widest [writing-mode:vertical-rl] rotate-180">
+                Lessons
+              </span>
+            </button>
+          </div>
         )}
 
         <div
