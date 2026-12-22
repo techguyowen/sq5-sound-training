@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Clock,
   Compass,
+  Copy,
   Eye,
   FileText,
   Headphones,
@@ -39,6 +40,17 @@ import { SIMULATOR_MISSIONS } from '../../data/missions';
 import { GLOSSARY_ENTRIES } from '../../data/boothTools';
 import { InteractiveDiagrams, InlineSectionVisual } from './InteractiveDiagrams';
 import { InlineAudioClip } from './InlineAudioClip';
+import {
+  buildNarrationBlockOrder,
+  findActiveWord,
+  flattenLessonTimings,
+  KaraokeText,
+  parseLessonTimingData,
+  type ActiveWord,
+  type FlatWordRef,
+  type LessonTimingData,
+  type WordContextMenuPayload,
+} from './KaraokeText';
 import { audioDemoPlayer } from '../../utils/audioDemos';
 
 export interface ReturnLessonRef {
@@ -467,6 +479,17 @@ export function CurriculumView({
     top: number;
     left: number;
   } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    top: number;
+    left: number;
+    startSec: number;
+    word: string;
+    blockText: string;
+    selectedText: string;
+  } | null>(null);
+  const [autoFollow, setAutoFollow] = useState(true);
+  const [activeTimings, setActiveTimings] = useState<LessonTimingData | null>(null);
+  const [activeWord, setActiveWord] = useState<ActiveWord | null>(null);
 
   const [activeLessonId, setActiveLessonId] = useState<string>(() => {
     if (initialLessonId && allLessons.some((l) => l.id === initialLessonId)) {
@@ -508,6 +531,11 @@ export function CurriculumView({
   const ttsChunkIndexRef = useRef(0);
   const ttsChunksRef = useRef<SpeechChunk[]>([]);
   const ttsStatusRef = useRef<TtsStatus>('idle');
+  const timingCacheRef = useRef<Map<string, LessonTimingData | null>>(new Map());
+  const lessonContentRef = useRef<HTMLDivElement | null>(null);
+  const flatTimingWordsRef = useRef<FlatWordRef[]>([]);
+  const activeWordKeyRef = useRef<string | null>(null);
+  const lastAutoScrollAtRef = useRef(0);
 
   const [personaFocus, setPersonaFocus] = useState<'all' | 'recommended'>(() =>
     progress.experienceMode === 'all' ? 'all' : 'recommended',
@@ -547,7 +575,9 @@ export function CurriculumView({
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (activePopover) {
+        if (contextMenu) {
+          setContextMenu(null);
+        } else if (activePopover) {
           setActivePopover(null);
         } else if (glossaryPeekOpen) {
           setGlossaryPeekOpen(false);
@@ -558,7 +588,7 @@ export function CurriculumView({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [activePopover, glossaryPeekOpen, mobileOutlineOpen]);
+  }, [contextMenu, activePopover, glossaryPeekOpen, mobileOutlineOpen]);
 
   useEffect(() => {
     if (!activePopover) return;
@@ -570,6 +600,19 @@ export function CurriculumView({
       document.removeEventListener('click', close);
     };
   }, [activePopover]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    window.addEventListener('scroll', close, { passive: true, capture: true });
+    window.addEventListener('resize', close);
+    document.addEventListener('click', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+      document.removeEventListener('click', close);
+    };
+  }, [contextMenu]);
 
   const trackLessons = useMemo(
     () => (activeTrack === 'sq5' ? sortedSq5 : sortedFund),
@@ -641,6 +684,113 @@ export function CurriculumView({
     audioLoadedDuration !== null && audioLoadedDuration > 0
       ? audioLoadedDuration
       : (audioEntry?.durationSec ?? 0);
+
+  const flatTimingWords = useMemo(() => {
+    if (!activeLesson || !activeTimings || activeTimings.lessonId !== activeLesson.id) return [];
+    return flattenLessonTimings(activeTimings, buildNarrationBlockOrder(activeLesson));
+  }, [activeLesson, activeTimings]);
+
+  useEffect(() => {
+    flatTimingWordsRef.current = flatTimingWords;
+  }, [flatTimingWords]);
+
+  const clearActiveWord = useCallback(() => {
+    if (activeWordKeyRef.current !== null) {
+      activeWordKeyRef.current = null;
+      setActiveWord(null);
+    }
+  }, []);
+
+  const syncActiveWordAtTime = useCallback((timeSec: number) => {
+    const words = flatTimingWordsRef.current;
+    const next = words.length > 0 ? findActiveWord(words, timeSec) : null;
+    const nextKey = next ? `${next.blockId}:${next.wordIndex}` : null;
+    if (activeWordKeyRef.current !== nextKey) {
+      activeWordKeyRef.current = nextKey;
+      setActiveWord(next);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!useNeuralAudio || !activeLesson) {
+      setActiveTimings(null);
+      clearActiveWord();
+      return;
+    }
+    const lessonId = activeLesson.id;
+    if (timingCacheRef.current.has(lessonId)) {
+      setActiveTimings(timingCacheRef.current.get(lessonId) ?? null);
+      return;
+    }
+
+    setActiveTimings(null);
+    clearActiveWord();
+    const controller = new AbortController();
+    fetch(`${import.meta.env.BASE_URL}audio/lessons/timings/${lessonId}.json`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: unknown) => {
+        if (controller.signal.aborted) return;
+        const parsed = parseLessonTimingData(data);
+        const valid = parsed && parsed.lessonId === lessonId ? parsed : null;
+        timingCacheRef.current.set(lessonId, valid);
+        setActiveTimings(valid);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        timingCacheRef.current.set(lessonId, null);
+        setActiveTimings(null);
+      });
+
+    return () => controller.abort();
+  }, [useNeuralAudio, activeLesson, clearActiveWord]);
+
+  useEffect(() => {
+    if (!useNeuralAudio || flatTimingWords.length === 0) {
+      clearActiveWord();
+      return;
+    }
+    if (ttsStatusRef.current !== 'idle') {
+      syncActiveWordAtTime(pendingSeekSecRef.current ?? audioRef.current?.currentTime ?? 0);
+    }
+  }, [useNeuralAudio, flatTimingWords, ttsStatus, clearActiveWord, syncActiveWordAtTime]);
+
+  useEffect(() => {
+    if (!useNeuralAudio || ttsStatus !== 'playing' || flatTimingWords.length === 0) {
+      return;
+    }
+    let rafId = 0;
+    const tick = () => {
+      const audio = audioRef.current;
+      if (audio) {
+        syncActiveWordAtTime(pendingSeekSecRef.current ?? audio.currentTime);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [useNeuralAudio, ttsStatus, flatTimingWords, syncActiveWordAtTime]);
+
+  useEffect(() => {
+    if (!autoFollow || ttsStatus !== 'playing' || !activeWord) return;
+    const container = lessonContentRef.current;
+    if (!container) return;
+    const el = container.querySelector<HTMLElement>('[data-karaoke-active="true"]');
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.top >= 96 && rect.bottom <= window.innerHeight - 96) return;
+    const now = performance.now();
+    if (now - lastAutoScrollAtRef.current < 600) return;
+    lastAutoScrollAtRef.current = now;
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'center',
+    });
+  }, [autoFollow, ttsStatus, activeWord]);
 
   useEffect(() => {
     if (
@@ -735,6 +885,7 @@ export function CurriculumView({
     }
     setAudioCurrentTime(0);
     setAudioStarted(false);
+    clearActiveWord();
 
     ttsSessionRef.current += 1;
     if (speechSupported) {
@@ -744,7 +895,7 @@ export function CurriculumView({
     ttsChunkIndexRef.current = 0;
     setTtsStatus('idle');
     setTtsChunkIndex(0);
-  }, [speechSupported]);
+  }, [speechSupported, clearActiveWord]);
 
   const speakFromIndex = useCallback(
     (startIndex: number) => {
@@ -841,6 +992,7 @@ export function CurriculumView({
         const max = audioDurationRef.current;
         const clamped = max > 0 ? Math.max(0, Math.min(max, seekSec)) : Math.max(0, seekSec);
         setAudioCurrentTime(clamped);
+        syncActiveWordAtTime(clamped);
         if (audio.readyState >= 1) {
           audio.currentTime = clamped;
           pendingSeekSecRef.current = null;
@@ -849,6 +1001,7 @@ export function CurriculumView({
         }
       } else if (pendingSeekSecRef.current !== null && audio.readyState >= 1) {
         audio.currentTime = pendingSeekSecRef.current;
+        syncActiveWordAtTime(pendingSeekSecRef.current);
         pendingSeekSecRef.current = null;
       }
 
@@ -873,7 +1026,7 @@ export function CurriculumView({
         });
       }
     },
-    [speechSupported, handleAudioError],
+    [speechSupported, handleAudioError, syncActiveWordAtTime],
   );
 
   const handleTtsPlayPause = useCallback(() => {
@@ -904,21 +1057,25 @@ export function CurriculumView({
     }
   }, [activeLesson, playNeuralAudio, speechSupported, speechChunks.length, speakFromIndex]);
 
-  const handleSeekAudio = useCallback((nextSec: number) => {
-    const max = audioDurationRef.current;
-    const clamped = max > 0 ? Math.max(0, Math.min(max, nextSec)) : Math.max(0, nextSec);
-    setAudioCurrentTime(clamped);
-    if (clamped > 0) {
-      setAudioStarted(true);
-    }
-    const audio = audioRef.current;
-    if (audio && audio.readyState >= 1) {
-      audio.currentTime = clamped;
-      pendingSeekSecRef.current = null;
-    } else {
-      pendingSeekSecRef.current = clamped;
-    }
-  }, []);
+  const handleSeekAudio = useCallback(
+    (nextSec: number) => {
+      const max = audioDurationRef.current;
+      const clamped = max > 0 ? Math.max(0, Math.min(max, nextSec)) : Math.max(0, nextSec);
+      setAudioCurrentTime(clamped);
+      syncActiveWordAtTime(clamped);
+      if (clamped > 0) {
+        setAudioStarted(true);
+      }
+      const audio = audioRef.current;
+      if (audio && audio.readyState >= 1) {
+        audio.currentTime = clamped;
+        pendingSeekSecRef.current = null;
+      } else {
+        pendingSeekSecRef.current = clamped;
+      }
+    },
+    [syncActiveWordAtTime],
+  );
 
   const handleJumpToChapter = useCallback(
     (startSec: number) => {
@@ -950,6 +1107,7 @@ export function CurriculumView({
     if (lastSyncedLessonIdRef.current !== lessonId) {
       lastSyncedLessonIdRef.current = lessonId;
       stopSpeech();
+      setContextMenu(null);
       setAudioLoadedDuration(null);
       setCheckedObjectives([]);
       setNoteDraft(lessonId ? (progress.lessonNotes[lessonId] ?? '') : '');
@@ -1013,6 +1171,7 @@ export function CurriculumView({
     setQuizSubmitted(false);
     setRetryMissedIds(null);
     setActivePopover(null);
+    setContextMenu(null);
     setMobileOutlineOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -1031,50 +1190,100 @@ export function CurriculumView({
       setQuizSubmitted(false);
       setRetryMissedIds(null);
       setActivePopover(null);
+      setContextMenu(null);
     }
   };
 
-  const handleOpenTerm = (e: React.MouseEvent<HTMLButtonElement>, def: InlineTermDef) => {
+  const handleOpenTerm = useCallback((e: React.MouseEvent<HTMLButtonElement>, def: InlineTermDef) => {
     e.stopPropagation();
+    setContextMenu(null);
     const rect = e.currentTarget.getBoundingClientRect();
     const cardWidth = Math.min(340, window.innerWidth - 24);
     const left = Math.max(12, Math.min(rect.left, window.innerWidth - cardWidth - 12));
     const preferBelow = rect.bottom + 185 < window.innerHeight;
     const top = preferBelow ? rect.bottom + 8 : Math.max(12, rect.top - 175);
     setActivePopover((prev) => (prev?.def.id === def.id ? null : { def, top, left }));
-  };
+  }, []);
 
-  const renderGlossaryText = (text: string, seen: Set<string>): ReactNode => {
-    const nodes: ReactNode[] = [];
-    let lastIndex = 0;
-    const re = new RegExp(INLINE_TERMS.regex.source, 'gi');
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(text)) !== null) {
-      const token = match[1];
-      const def = matchRuleForToken(token);
-      if (!def || seen.has(def.id)) continue;
-      seen.add(def.id);
-      if (match.index > lastIndex) {
-        nodes.push(text.slice(lastIndex, match.index));
+  const handleWordContextMenu = useCallback(
+    (e: React.MouseEvent<HTMLElement>, payload: WordContextMenuPayload) => {
+      setActivePopover(null);
+      const selectedText = window.getSelection()?.toString().trim() ?? '';
+      const menuWidth = Math.min(240, window.innerWidth - 24);
+      const menuHeight = 96;
+      const left = Math.max(12, Math.min(e.clientX, window.innerWidth - menuWidth - 12));
+      const top = Math.max(12, Math.min(e.clientY, window.innerHeight - menuHeight - 12));
+      setContextMenu({
+        top,
+        left,
+        startSec: payload.startSec,
+        word: payload.word,
+        blockText: payload.blockText,
+        selectedText,
+      });
+    },
+    [],
+  );
+
+  const seenBeforeByBlock = useMemo(() => {
+    const map = new Map<string, ReadonlySet<string>>();
+    if (!activeLesson) return map;
+    const register = (blockId: string, text: string, seen: Set<string>) => {
+      map.set(blockId, new Set(seen));
+      const re = new RegExp(INLINE_TERMS.regex.source, 'gi');
+      let match: RegExpExecArray | null;
+      while ((match = re.exec(text)) !== null) {
+        const def = matchRuleForToken(match[1]);
+        if (def && !seen.has(def.id)) {
+          seen.add(def.id);
+        }
       }
-      nodes.push(
-        <button
-          key={`${def.id}-${match.index}`}
-          type="button"
-          onClick={(e) => handleOpenTerm(e, def)}
-          className="inline text-[var(--text-primary)] underline decoration-dotted decoration-[var(--accent-cyan)]/80 underline-offset-4 hover:text-[var(--accent-cyan)] cursor-help transition-colors"
-          title={`Click to define ${def.term}`}
-        >
-          {token}
-        </button>,
+    };
+    activeLesson.sections.forEach((section, sIdx) => {
+      const seenInSection = new Set<string>();
+      register(`s${sIdx}-body`, section.body, seenInSection);
+      section.steps?.forEach((step, stepIdx) => {
+        register(`s${sIdx}-step-${stepIdx}-detail`, step.detail, seenInSection);
+      });
+      section.bulletPoints?.forEach((pt, bIdx) => {
+        register(`s${sIdx}-bp-${bIdx}`, pt, seenInSection);
+      });
+    });
+    return map;
+  }, [activeLesson]);
+
+  const activeBlockTimings =
+    activeLesson && activeTimings?.lessonId === activeLesson.id ? activeTimings.blocks : undefined;
+
+  const renderKaraoke = (blockId: string, text: string, withGlossary = false): ReactNode => {
+    const blockWordTimings =
+      activeBlockTimings && Object.hasOwn(activeBlockTimings, blockId)
+        ? activeBlockTimings[blockId]
+        : undefined;
+    const activeWordIndex =
+      activeWord && activeWord.blockId === blockId ? activeWord.wordIndex : null;
+    if (withGlossary) {
+      return (
+        <KaraokeText
+          text={text}
+          wordTimings={blockWordTimings}
+          activeWordIndex={activeWordIndex}
+          onWordContextMenu={handleWordContextMenu}
+          glossaryRegex={INLINE_TERMS.regex}
+          matchRuleForToken={matchRuleForToken}
+          seenGlossary={seenBeforeByBlock.get(blockId)}
+          onOpenTerm={handleOpenTerm}
+        />
       );
-      lastIndex = match.index + token.length;
     }
-    if (lastIndex === 0) return text;
-    if (lastIndex < text.length) {
-      nodes.push(text.slice(lastIndex));
-    }
-    return nodes;
+    return (
+      <KaraokeText
+        text={text}
+        wordTimings={blockWordTimings}
+        activeWordIndex={activeWordIndex}
+        onWordContextMenu={handleWordContextMenu}
+      />
+    );
   };
 
   const currentTrackIndex = activeLesson
@@ -1467,7 +1676,7 @@ export function CurriculumView({
           {renderOutlineContent()}
         </aside>
 
-        <div className="flex-1 min-w-0 w-full max-w-3xl space-y-8">
+        <div ref={lessonContentRef} className="flex-1 min-w-0 w-full max-w-3xl space-y-8">
           {activeLesson ? (
             <>
               <div className="no-print panel-card rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
@@ -1583,10 +1792,10 @@ export function CurriculumView({
 
                 <div className="space-y-2.5">
                   <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] leading-tight">
-                    {activeLesson.title}
+                    {renderKaraoke('title', activeLesson.title)}
                   </h1>
                   <p className="text-base text-[var(--text-secondary)] leading-relaxed">
-                    {activeLesson.subtitle}
+                    {renderKaraoke('subtitle', activeLesson.subtitle)}
                   </p>
                 </div>
 
@@ -1594,13 +1803,13 @@ export function CurriculumView({
                   <div className="rounded-xl p-4 sm:p-5 callout-cyan space-y-2.5">
                     <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider">
                       <Sparkles className="w-4 h-4 shrink-0" />
-                      <span>{activeLesson.summaryCard.title}</span>
+                      <span>{renderKaraoke('summary-title', activeLesson.summaryCard.title)}</span>
                     </div>
                     <ul className="space-y-1.5 text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
-                      {activeLesson.summaryCard.points.map((point) => (
+                      {activeLesson.summaryCard.points.map((point, pIdx) => (
                         <li key={point} className="flex items-start gap-2">
                           <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] mt-2 shrink-0" />
-                          <span>{point}</span>
+                          <span>{renderKaraoke(`summary-pt-${pIdx}`, point)}</span>
                         </li>
                       ))}
                     </ul>
@@ -1818,6 +2027,7 @@ export function CurriculumView({
                               : Math.max(0, pendingSeekSecRef.current);
                           el.currentTime = target;
                           setAudioCurrentTime(target);
+                          syncActiveWordAtTime(target);
                           pendingSeekSecRef.current = null;
                         }
                       }}
@@ -1838,6 +2048,7 @@ export function CurriculumView({
                             ? Math.min(max, Math.max(0, el.currentTime))
                             : Math.max(0, el.currentTime);
                         setAudioCurrentTime(nextTime);
+                        syncActiveWordAtTime(nextTime);
                       }}
                       onPlay={(e) => {
                         if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
@@ -1849,6 +2060,7 @@ export function CurriculumView({
                       }}
                       onPause={(e) => {
                         if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
+                        syncActiveWordAtTime(e.currentTarget.currentTime);
                         if (ttsStatusRef.current === 'playing' && !e.currentTarget.ended) {
                           audioPlayIntentRef.current = false;
                           ttsStatusRef.current = 'paused';
@@ -1954,6 +2166,21 @@ export function CurriculumView({
                         </button>
                       )}
 
+                      {useNeuralAudio && activeTimings && (
+                        <button
+                          type="button"
+                          aria-pressed={autoFollow}
+                          onClick={() => setAutoFollow((prev) => !prev)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold border transition-colors ${
+                            autoFollow
+                              ? 'badge-cyan'
+                              : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          Auto-follow
+                        </button>
+                      )}
+
                       {useNeuralAudio && audioEntry && audioEntry.chapters.length > 0 && (
                         <div
                           className="flex flex-wrap items-center gap-1.5 sm:ml-auto"
@@ -2016,6 +2243,11 @@ export function CurriculumView({
                           {formatAudioTime(audioCurrentTime)} / {formatAudioTime(audioDuration)}
                         </span>
                       </div>
+                      {activeTimings && (
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          Right-click any word in the lesson to start audio from that point.
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <div className="space-y-1">
@@ -2060,13 +2292,12 @@ export function CurriculumView({
               )}
 
               <div className="space-y-10">
-                {activeLesson.sections.map((section) => {
-                  const seenInSection = new Set<string>();
+                {activeLesson.sections.map((section, sIdx) => {
                   return (
                     <article key={section.heading} className="space-y-5">
                       <div className="space-y-3">
                         <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-                          {section.heading}
+                          {renderKaraoke(`s${sIdx}-heading`, section.heading)}
                         </h2>
 
                         {section.menuPath && section.menuPath.length > 0 && (
@@ -2093,7 +2324,7 @@ export function CurriculumView({
                       </div>
 
                       <p className="text-[15px] text-[var(--text-secondary)] leading-7 whitespace-pre-line">
-                        {renderGlossaryText(section.body, seenInSection)}
+                        {renderKaraoke(`s${sIdx}-body`, section.body, true)}
                       </p>
 
                       {section.steps && section.steps.length > 0 && (
@@ -2108,10 +2339,14 @@ export function CurriculumView({
                               </span>
                               <div className="space-y-1 min-w-0">
                                 <div className="text-sm font-semibold text-[var(--text-primary)]">
-                                  {step.title}
+                                  {renderKaraoke(`s${sIdx}-step-${stepIdx}-title`, step.title)}
                                 </div>
                                 <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                                  {renderGlossaryText(step.detail, seenInSection)}
+                                  {renderKaraoke(
+                                    `s${sIdx}-step-${stepIdx}-detail`,
+                                    step.detail,
+                                    true,
+                                  )}
                                 </p>
                               </div>
                             </li>
@@ -2161,13 +2396,13 @@ export function CurriculumView({
 
                       {section.bulletPoints && section.bulletPoints.length > 0 && (
                         <ul className="space-y-2.5 pl-1">
-                          {section.bulletPoints.map((pt) => (
+                          {section.bulletPoints.map((pt, bIdx) => (
                             <li
                               key={pt}
                               className="flex items-start gap-3 text-[15px] text-[var(--text-secondary)] leading-7"
                             >
                               <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] mt-3 shrink-0" />
-                              <span>{renderGlossaryText(pt, seenInSection)}</span>
+                              <span>{renderKaraoke(`s${sIdx}-bp-${bIdx}`, pt, true)}</span>
                             </li>
                           ))}
                         </ul>
@@ -2193,7 +2428,9 @@ export function CurriculumView({
                               <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
                                 SQ-5 Console Tip
                               </div>
-                              <p className="text-[var(--text-primary)]">{section.sq5Tip}</p>
+                              <p className="text-[var(--text-primary)]">
+                                {renderKaraoke(`s${sIdx}-sq5Tip`, section.sq5Tip)}
+                              </p>
                             </div>
                           </div>
                         )}
@@ -2205,7 +2442,9 @@ export function CurriculumView({
                               <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent-emerald)]">
                                 Sunday Practice Note
                               </div>
-                              <p className="text-[var(--text-primary)]">{section.sundayNote}</p>
+                              <p className="text-[var(--text-primary)]">
+                                {renderKaraoke(`s${sIdx}-sundayNote`, section.sundayNote)}
+                              </p>
                             </div>
                           </div>
                         )}
@@ -2217,7 +2456,9 @@ export function CurriculumView({
                               <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent-amber)]">
                                 Common Mistake to Avoid
                               </div>
-                              <p className="text-[var(--text-primary)]">{section.commonMistake}</p>
+                              <p className="text-[var(--text-primary)]">
+                                {renderKaraoke(`s${sIdx}-commonMistake`, section.commonMistake)}
+                              </p>
                             </div>
                           </div>
                         )}
@@ -2649,6 +2890,58 @@ export function CurriculumView({
             <strong className="mr-1">On Sunday:</strong>
             {activePopover.def.sundayExample}
           </div>
+        </div>
+      )}
+
+      {contextMenu && (
+        <div
+          className="no-print fixed z-[60] w-[min(240px,calc(100vw-24px))] panel-card rounded-xl p-1.5 shadow-2xl border border-[var(--accent-cyan)]/45 space-y-0.5"
+          style={{ top: contextMenu.top, left: contextMenu.left }}
+          role="menu"
+          aria-label="Lesson audio context menu"
+          onClick={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const startSec = contextMenu.startSec;
+              setContextMenu(null);
+              if (activeLesson && useNeuralAudioRef.current) {
+                audioDemoPlayer.stop();
+                playNeuralAudio(activeLesson.id, startSec);
+              }
+            }}
+            className="w-full px-3 py-2 rounded-lg text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] flex items-center justify-between gap-2 transition-colors"
+          >
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <Play className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0" />
+              <span className="truncate">Play audio from here</span>
+            </span>
+            <span className="font-mono text-[11px] text-[var(--text-muted)] shrink-0">
+              {formatAudioTime(contextMenu.startSec)}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const textToCopy =
+                contextMenu.selectedText.length > 0
+                  ? contextMenu.selectedText
+                  : contextMenu.blockText;
+              setContextMenu(null);
+              navigator.clipboard?.writeText(textToCopy).catch(() => {
+                // Ignore clipboard permission errors in restricted contexts.
+              });
+            }}
+            className="w-full px-3 py-2 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] flex items-center gap-2 transition-colors"
+          >
+            <Copy className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+            <span>{contextMenu.selectedText.length > 0 ? 'Copy selection' : 'Copy text'}</span>
+          </button>
         </div>
       )}
     </div>

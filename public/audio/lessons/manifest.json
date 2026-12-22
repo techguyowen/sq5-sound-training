@@ -739,6 +739,198 @@
           "startSec": 350.7
         }
       ]
+    },
+    "fund-eq-architecture": {
+      "file": "audio/lessons/fund-eq-architecture.mp3",
+      "durationSec": 354.91,
+      "bytes": 1775036,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: High-Pass Filter (HPF) Physics & Sanctuary Starting Table",
+          "shortLabel": "High-Pass Filter (HPF) Physics & Sanctuary Starting Table",
+          "startSec": 18.1
+        },
+        {
+          "label": "Section 2: Filter Topologies & Q-Factor Bandwidth Math",
+          "shortLabel": "Filter Topologies & Q-Factor Bandwidth Math",
+          "startSec": 92.99
+        },
+        {
+          "label": "Section 3: The 7-Zone Frequency Architecture Map",
+          "shortLabel": "The 7-Zone Frequency Architecture Map",
+          "startSec": 156.78
+        },
+        {
+          "label": "Section 4: Complementary (Mirror) EQ: Making Space Without Turning Up",
+          "shortLabel": "Complementary (Mirror) EQ: Making Space Without Turning Up",
+          "startSec": 229.88
+        }
+      ]
+    },
+    "fund-dynamics-mastery": {
+      "file": "audio/lessons/fund-dynamics-mastery.mp3",
+      "durationSec": 483.77,
+      "bytes": 2419436,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Compressor Mechanics & The SQ-5 Threshold Scale",
+          "shortLabel": "Compressor Mechanics & The SQ-5 Threshold Scale",
+          "startSec": 15.07
+        },
+        {
+          "label": "Section 2: Peak vs. RMS, Stock vs. DEEP Add-Ons & Parallel Compression",
+          "shortLabel": "Peak vs. RMS, Stock vs. DEEP Add-Ons & Parallel Compression",
+          "startSec": 176.95
+        },
+        {
+          "label": "Section 3: Church Dynamics Starting-Point Reference Table",
+          "shortLabel": "Church Dynamics Starting-Point Reference Table",
+          "startSec": 335.8
+        },
+        {
+          "label": "Section 4: Noise Gates, Expanders & Sidechain Filtering",
+          "shortLabel": "Noise Gates, Expanders & Sidechain Filtering",
+          "startSec": 369.79
+        }
+      ]
+    },
+    "fund-mics-phase": {
+      "file": "audio/lessons/fund-mics-phase.mp3",
+      "durationSec": 330.75,
+      "bytes": 1654316,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Transducer Physics: Dynamic vs. Condenser vs. Ribbon",
+          "shortLabel": "Transducer Physics: Dynamic vs. Condenser vs. Ribbon",
+          "startSec": 13.56
+        },
+        {
+          "label": "Section 2: Polar Patterns & Null Point Geometry (Wedge Placement!)",
+          "shortLabel": "Polar Patterns & Null Point Geometry (Wedge Placement!)",
+          "startSec": 49.51
+        },
+        {
+          "label": "Section 3: Proximity Effect & The 3:1 Multi-Mic Spacing Rule",
+          "shortLabel": "Proximity Effect & The 3:1 Multi-Mic Spacing Rule",
+          "startSec": 95.2
+        },
+        {
+          "label": "Section 4: Polarity (\u00d8) vs. Phase: Aligning Dual Mics on the SQ-5",
+          "shortLabel": "Polarity (\u00d8) vs. Phase: Aligning Dual Mics on the SQ-5",
+          "startSec": 192.77
+        }
+      ]
+    },
+    "fund-worship-soundcheck": {
+      "file": "audio/lessons/fund-worship-soundcheck.mp3",
+      "durationSec": 453.86,
+      "bytes": 2269796,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: The 20-Minute Sunday Morning Soundcheck Blueprint",
+          "shortLabel": "The 20-Minute Sunday Morning Soundcheck Blueprint",
+          "startSec": 16.89
+        },
+        {
+          "label": "Section 2: Building the Mix from the Ground Up (Canonical DCA Map)",
+          "shortLabel": "Building the Mix from the Ground Up (Canonical DCA Map)",
+          "startSec": 191.03
+        },
+        {
+          "label": "Section 3: Stereo vs. Mono in Church Sanctuaries (Panning Discipline)",
+          "shortLabel": "Stereo vs. Mono in Church Sanctuaries (Panning Discipline)",
+          "startSec": 242.81
+        },
+        {
+          "label": "Section 4: Clean Transitions: Worship Set \u2192 Prayer \u2192 Sermon",
+          "shortLabel": "Clean Transitions: Worship Set \u2192 Prayer \u2192 Sermon",
+          "startSec": 340.6
+        }
+      ]
+    },
+    "fund-acoustics-feedback": {
+      "file": "audio/lessons/fund-acoustics-feedback.mp3",
+      "durationSec": 377.53,
+      "bytes": 1888196,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Gain-Before-Feedback (GBF) Physics & The NOM Rule",
+          "shortLabel": "Gain-Before-Feedback (GBF) Physics & The NOM Rule",
+          "startSec": 15.6
+        },
+        {
+          "label": "Section 2: Step-by-Step Room & Monitor Ringing-Out Procedure (SQ-5 RTA)",
+          "shortLabel": "Step-by-Step Room & Monitor Ringing-Out Procedure (SQ-5 RTA)",
+          "startSec": 74.75
+        },
+        {
+          "label": "Section 3: Time Alignment Math: Speed of Sound & Delay Speakers",
+          "shortLabel": "Time Alignment Math: Speed of Sound & Delay Speakers",
+          "startSec": 204.38
+        },
+        {
+          "label": "Section 4: Taming Comb Filtering & Slapback Echo in Reflective Sanctuaries",
+          "shortLabel": "Taming Comb Filtering & Slapback Echo in Reflective Sanctuaries",
+          "startSec": 295.98
+        }
+      ]
+    },
+    "fund-broadcast-troubleshooting": {
+      "file": "audio/lessons/fund-broadcast-troubleshooting.mp3",
+      "durationSec": 399.78,
+      "bytes": 1999436,
+      "chapters": [
+        {
+          "label": "Overview",
+          "shortLabel": "Overview",
+          "startSec": 0.0
+        },
+        {
+          "label": "Section 1: Livestream Loudness Math: -14 LUFS, Sample-Peak vs. True-Peak (dBTP)",
+          "shortLabel": "Livestream Loudness Math: -14 LUFS, Sample-Peak vs. True-Peak (dBTP)",
+          "startSec": 18.16
+        },
+        {
+          "label": "Section 2: Wireless Microphone RF Hygiene & 3-Stage Gain Staging",
+          "shortLabel": "Wireless Microphone RF Hygiene & 3-Stage Gain Staging",
+          "startSec": 139.38
+        },
+        {
+          "label": "Section 3: The Half-Splitting Diagnostic Protocol (Solve Dead Channels Fast)",
+          "shortLabel": "The Half-Splitting Diagnostic Protocol (Solve Dead Channels Fast)",
+          "startSec": 177.99
+        },
+        {
+          "label": "Section 4: Eliminating 60Hz Ground Loops Safely (Never Lift AC Ground!)",
+          "shortLabel": "Eliminating 60Hz Ground Loops Safely (Never Lift AC Ground!)",
+          "startSec": 286.17
+        }
+      ]
     }
   }
 }

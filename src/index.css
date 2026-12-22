@@ -216,6 +216,11 @@
     display: none !important;
   }
 
+  .karaoke-word-active {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
   .print-only {
     display: block !important;
   }
