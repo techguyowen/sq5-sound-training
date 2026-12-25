@@ -2286,15 +2286,16 @@ export const SQ5_LESSONS: Lesson[] = [
     order: 15,
     level: 'Core Operator',
     title: 'SQ-5 Transition Guide: Coming from X32/M32, Qu, Yamaha or Analog',
-    shortTitle: 'X32/Qu Transition',
+    shortTitle: 'Si Impact → SQ-5',
     subtitle:
       'Platform-by-platform mental-model map translating Behringer X32/M32, Allen & Heath Qu, Yamaha TF/QL/CL, and analog console habits onto the SQ-5.',
     estimatedMinutes: 13,
-    tags: ['Transition', 'X32/M32', 'Qu', 'Yamaha', 'Analog', 'Mental Model'],
+    tags: ['Transition', 'Soundcraft Si Impact', 'X32/M32', 'Qu', 'Yamaha', 'Analog', 'Mental Model'],
     diagram: 'platform-translator-map',
     diagramTip:
-      'Pick your previous console (X32/M32, Qu, Yamaha, or Analog) to translate familiar routing, layers, metering, and scene muscle memory onto the SQ-5.',
+      'Start with Soundcraft Si Impact (or switch to X32/M32, Qu, Yamaha, or Analog) to translate familiar routing, layers, metering, and scene muscle memory onto the SQ-5.',
     learningObjectives: [
+      'Translate Soundcraft Si Impact workflows (TOTEM/FaderGlow, −52 to −6 dBFS comp scale, 4 Lexicon FX, Mini Stagebox, ViSi Remote/Listen, and Recall/Isolate Safes) onto our SQ-5, AR2412, and ME rig.',
       'Translate Behringer X32/M32 workflows (AES50, blocks-of-8/User Routing, Sends on Faders, P16, DCAs) to SQ-5 1×1 patching and SLink.',
       'Migrate Allen & Heath Qu setups (fixed layers, Alt Out, dSNAKE stageboxes, 4 FX engines) onto SQ-5 custom Layers A–F and 96 kHz XCVI.',
       'Re-map Yamaha TF/QL/CL muscle memory (Custom Faders, Recall Safe, Dante, per-channel Direct Outs, 0 dBFS limiters) accurately.',

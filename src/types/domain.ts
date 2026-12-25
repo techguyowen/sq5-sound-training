@@ -468,6 +468,7 @@ export interface TranslatorEntry {
   id: string;
   concept: string;
   sq5Term: string;
+  siImpactTerm: string;
   x32Term: string;
   quTerm: string;
   analogYamahaTerm: string;

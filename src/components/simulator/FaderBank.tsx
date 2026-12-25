@@ -66,9 +66,11 @@ export interface FaderBankProps {
   activeTourZone: TourZoneId;
   onSelectTourZone: (zone: TourZoneId) => void;
   activeGuide: MissionStepGuide | null;
+  stepGuideTarget?: SimulatorGuideTarget | null;
   focusedLabMode?: boolean;
   focusedChannelIds?: readonly string[];
   forceLayerBar?: boolean;
+  focusedAuxBus?: SQ5SendBus | null;
   showDcasInFocused?: boolean;
   showFx1InFocused?: boolean;
 }
@@ -84,9 +86,11 @@ export function FaderBank({
   activeTourZone,
   onSelectTourZone,
   activeGuide,
+  stepGuideTarget = null,
   focusedLabMode = false,
   focusedChannelIds,
   forceLayerBar = false,
+  focusedAuxBus = null,
   showDcasInFocused = false,
   showFx1InFocused = false,
 }: FaderBankProps) {
@@ -157,16 +161,21 @@ export function FaderBank({
       : !focusedLabMode
         ? 'w-full max-w-[170px] p-2'
         : compactFocusedStrip
-          ? 'w-[108px] shrink-0 p-1.5'
+          ? 'w-[104px] shrink-0 p-1.5'
           : focusedChannels.length === 3
-            ? 'w-[148px] shrink-0 p-2.5'
-            : 'w-[184px] shrink-0 p-3';
+            ? 'w-[144px] shrink-0 p-2'
+            : 'w-[176px] shrink-0 p-2';
+
+    const showStatusBadge =
+      isUsbOffline ||
+      (!focusedLabMode && effectivelyMuted) ||
+      (!ch.assignedToLR && !isSendsOnFaders);
 
     return (
       <div
         key={ch.id}
         className={`rounded-xl border flex flex-col items-center ${
-          enlarged ? 'gap-2' : 'gap-1'
+          enlarged ? 'gap-1.5' : 'gap-1'
         } transition-colors min-w-0 ${stripWidthClass} ${
           isSelected
             ? 'bg-[#182336] border-emerald-400/85 shadow-[0_0_16px_rgba(52,211,153,0.18)]'
@@ -187,7 +196,7 @@ export function FaderBank({
           aria-pressed={isSelected}
           aria-label={`Select Channel ${ch.number}: ${ch.name}`}
           className={`w-full rounded-lg border ${
-            enlarged ? 'px-2.5 py-2' : 'px-1 py-1'
+            enlarged ? 'px-2 py-1.5' : 'px-1 py-1'
           } text-center transition-all cursor-pointer ${
             SCRIBBLE_COLORS[ch.color]
           } ${tourOpen && activeTourZone === 1 ? 'ring-2 ring-amber-400' : ''}`}
@@ -221,7 +230,7 @@ export function FaderBank({
         </button>
 
         <div
-          className={`w-full ${enlarged ? 'space-y-1.5' : 'space-y-1'} rounded transition-all ${
+          className={`w-full space-y-1 rounded transition-all ${
             tourOpen && activeTourZone === 2 ? 'ring-2 ring-amber-400 p-0.5' : ''
           }`}
         >
@@ -240,7 +249,7 @@ export function FaderBank({
             title={muteTitle}
             onClick={() => dispatch({ type: 'TOGGLE_MUTE', channelId: ch.id })}
             className={`w-full ${
-              enlarged ? 'py-2 rounded-lg text-xs' : 'py-1 rounded text-[9px]'
+              enlarged ? 'py-1.5 rounded-lg text-xs' : 'py-1 rounded text-[9px]'
             } font-mono font-black border transition-all cursor-pointer ${
               mutedByGroup && !ch.muted
                 ? SQ5_BUTTON_CLASSES.muteGroupActive
@@ -259,7 +268,7 @@ export function FaderBank({
             aria-label={`SEL Channel ${ch.number} ${ch.name}`}
             onClick={() => dispatch({ type: 'SELECT_CHANNEL', channelId: ch.id })}
             className={`w-full ${
-              enlarged ? 'py-2 rounded-lg text-xs' : 'py-1 rounded text-[9px]'
+              enlarged ? 'py-1.5 rounded-lg text-xs' : 'py-1 rounded text-[9px]'
             } font-mono font-bold border transition-colors cursor-pointer ${
               isSelected ? SQ5_BUTTON_CLASSES.selActive : SQ5_BUTTON_CLASSES.idle
             } ${guideRingClass(targetSel)}`}
@@ -274,7 +283,7 @@ export function FaderBank({
             aria-label={`PAFL Channel ${ch.number} ${ch.name}`}
             onClick={() => dispatch({ type: 'TOGGLE_PAFL', channelId: ch.id })}
             className={`w-full ${
-              enlarged ? 'py-2 rounded-lg text-xs' : 'py-1 rounded text-[9px]'
+              enlarged ? 'py-1.5 rounded-lg text-xs' : 'py-1 rounded text-[9px]'
             } font-mono font-bold border transition-colors cursor-pointer ${
               ch.pafl ? SQ5_BUTTON_CLASSES.paflActive : SQ5_BUTTON_CLASSES.idle
             } ${tourOpen && activeTourZone === 9 && ch.pafl ? 'ring-2 ring-amber-300' : ''} ${guideRingClass(targetPafl)}`}
@@ -285,9 +294,7 @@ export function FaderBank({
         </div>
 
         <div
-          className={`w-full flex items-center justify-center gap-1.5 ${
-            enlarged ? 'py-1' : 'py-0.5'
-          } rounded bg-[#090d16] border border-slate-800/80`}
+          className="w-full flex items-center justify-center gap-1.5 py-0.5 rounded bg-[#090d16] border border-slate-800/80"
           title={`Pre-mute input: ${meterDbLabel}${isPeak ? ' — Peak warning (-3 dBFS or hotter)' : ''}`}
         >
           <span
@@ -314,7 +321,7 @@ export function FaderBank({
         <div
           className={`flex flex-col items-center w-full rounded transition-all ${
             tourOpen && activeTourZone === 3 ? 'ring-2 ring-amber-400 bg-amber-400/5 p-0.5' : ''
-          } ${targetSlider ? `bg-cyan-500/5 p-1 ${guideRingClass(true)}` : ''}`}
+          } ${targetSlider ? `bg-cyan-500/5 p-0.5 ${guideRingClass(true)}` : ''}`}
         >
           {targetSlider && <GuideNextBadge position="inside-top-right" />}
           {tourOpen && !focusLayout && (
@@ -324,48 +331,48 @@ export function FaderBank({
               )}
             </div>
           )}
-          <div className={`${enlarged ? 'h-4' : 'h-3.5'} flex items-center justify-center w-full`}>
-            {isUsbOffline ? (
-              <span
-                className={`px-1 py-0.5 rounded bg-rose-600/25 border border-rose-400/60 font-mono font-black text-rose-200 leading-none ${
-                  enlarged ? 'text-[10px]' : 'text-[7px]'
-                }`}
-                title="USB Offline (SQ-Drive) — switch USB Mode to USB-B"
-              >
-                USB OFF
-              </span>
-            ) : effectivelyMuted ? (
-              <span
-                className={`px-1.5 py-0.5 rounded border font-mono font-black leading-none ${
-                  enlarged ? 'text-[10px]' : 'text-[7px]'
-                } ${
-                  meterDb > -50
-                    ? 'bg-rose-600/25 border-amber-300/70 text-amber-100'
-                    : 'bg-rose-600/20 border-rose-400/50 text-rose-200'
-                }`}
-                title={
-                  meterDb > -50
-                    ? 'Signal is arriving, output is muted!'
-                    : 'Channel output is muted'
-                }
-              >
-                MUTED
-              </span>
-            ) : !ch.assignedToLR && !isSendsOnFaders ? (
-              <span
-                className={`px-1 py-0.5 rounded bg-slate-800 border border-slate-600 font-mono font-bold text-slate-300 leading-none ${
-                  enlarged ? 'text-[10px]' : 'text-[7px]'
-                }`}
-                title="Unassigned from Main LR"
-              >
-                NO LR
-              </span>
-            ) : null}
-          </div>
+          {(!focusedLabMode || showStatusBadge) && (
+            <div className="h-3.5 flex items-center justify-center w-full">
+              {isUsbOffline ? (
+                <span
+                  className={`px-1 py-0.5 rounded bg-rose-600/25 border border-rose-400/60 font-mono font-black text-rose-200 leading-none ${
+                    enlarged ? 'text-[10px]' : 'text-[7px]'
+                  }`}
+                  title="USB Offline (SQ-Drive) — switch USB Mode to USB-B"
+                >
+                  USB OFF
+                </span>
+              ) : !focusedLabMode && effectivelyMuted ? (
+                <span
+                  className={`px-1.5 py-0.5 rounded border font-mono font-black leading-none text-[7px] ${
+                    meterDb > -50
+                      ? 'bg-rose-600/25 border-amber-300/70 text-amber-100'
+                      : 'bg-rose-600/20 border-rose-400/50 text-rose-200'
+                  }`}
+                  title={
+                    meterDb > -50
+                      ? 'Signal is arriving, output is muted!'
+                      : 'Channel output is muted'
+                  }
+                >
+                  MUTED
+                </span>
+              ) : !ch.assignedToLR && !isSendsOnFaders ? (
+                <span
+                  className={`px-1 py-0.5 rounded bg-slate-800 border border-slate-600 font-mono font-bold text-slate-300 leading-none ${
+                    enlarged ? 'text-[10px]' : 'text-[7px]'
+                  }`}
+                  title="Unassigned from Main LR"
+                >
+                  NO LR
+                </span>
+              ) : null}
+            </div>
+          )}
           <div className={`flex items-center justify-center ${enlarged ? 'gap-2' : 'gap-0.5'} w-full`}>
             <div
               className={`${
-                enlarged ? 'h-44 w-2.5' : focusLayout ? 'h-40 w-2' : 'h-32 w-1.5'
+                focusedLabMode ? 'h-36 w-2' : focusLayout ? 'h-40 w-2' : 'h-32 w-1.5'
               } rounded-full bg-[#06090f] border ${
                 effectivelyMuted && meterDb > -50 ? 'border-amber-400/60' : 'border-slate-800'
               } flex items-end overflow-hidden shrink-0`}
@@ -383,7 +390,7 @@ export function FaderBank({
             <div className={effectivelyMuted ? 'opacity-55 transition-opacity' : 'transition-opacity'}>
               <VerticalFader
                 value={faderVal}
-                heightClass={enlarged ? 'h-44' : focusLayout ? 'h-40' : 'h-36'}
+                heightClass={focusedLabMode ? 'h-36' : focusLayout ? 'h-40' : 'h-36'}
                 accent={isSendsOnFaders ? 'send' : 'default'}
                 highlightZeroLine={tourOpen && activeTourZone === 3}
                 ariaLabel={`${ch.name} ${activeSendBus ? `${activeSendBus} send` : 'fader'}`}
@@ -400,7 +407,7 @@ export function FaderBank({
         </div>
 
         <div
-          className={`font-mono font-bold ${enlarged ? 'text-sm' : 'text-[9px]'} ${
+          className={`font-mono font-bold ${enlarged ? 'text-xs leading-none' : 'text-[9px]'} ${
             isSendsOnFaders ? 'text-blue-300' : 'text-slate-200'
           }`}
         >
@@ -413,7 +420,7 @@ export function FaderBank({
   const renderMasterStrip = (focused = false) => (
     <div
       className={`${
-        focused ? 'w-[122px] p-3 gap-2' : 'w-[78px] p-1.5 gap-1.5'
+        focused ? 'w-[116px] p-2 gap-1.5' : 'w-[78px] p-1.5 gap-1.5'
       } shrink-0 rounded-xl bg-[#161c29] border-2 flex flex-col items-center justify-between transition-all ${
         tourOpen && activeTourZone === 3 ? 'border-amber-400 ring-2 ring-amber-400/70' : 'border-slate-700'
       } ${guideRingClass(targetAuxMaster)}`}
@@ -421,7 +428,7 @@ export function FaderBank({
       {targetAuxMaster && <GuideNextBadge position="inside-top-right" />}
       <div
         className={`w-full rounded-lg bg-rose-500/20 border border-rose-400/60 ${
-          focused ? 'px-2 py-1.5' : 'px-1 py-1'
+          focused ? 'px-1.5 py-1' : 'px-1 py-1'
         } text-center`}
       >
         <div
@@ -443,39 +450,35 @@ export function FaderBank({
         </div>
       </div>
 
-      {activeSendBus ? (
+      {activeSendBus && (!focused || state.auxMasters[activeSendBus].muted) ? (
         <button
           type="button"
           aria-pressed={state.auxMasters[activeSendBus].muted}
           aria-label={`Mute ${activeMixMeta.label} master`}
           onClick={() => dispatch({ type: 'TOGGLE_AUX_MASTER_MUTE', bus: activeSendBus })}
           className={`w-full ${
-            focused ? 'py-2 rounded-lg text-xs' : 'py-1 rounded text-[9px]'
+            focused ? 'py-1.5 rounded-lg text-xs' : 'py-1 rounded text-[9px]'
           } font-mono font-black border transition-all cursor-pointer ${
             state.auxMasters[activeSendBus].muted ? SQ5_BUTTON_CLASSES.muteActive : SQ5_BUTTON_CLASSES.idle
           }`}
         >
           MUTE
         </button>
-      ) : (
+      ) : !focused ? (
         <div
-          className={`w-full ${
-            focused ? 'py-2 rounded-lg text-xs' : 'py-1 rounded text-[8px]'
-          } font-mono font-bold text-center bg-cyan-500/15 border border-cyan-500/30 text-cyan-200 flex flex-col items-center justify-center leading-tight`}
+          className="w-full py-1 rounded text-[8px] font-mono font-bold text-center bg-cyan-500/15 border border-cyan-500/30 text-cyan-200 flex flex-col items-center justify-center leading-tight"
           title="Hardware LR strip includes a physical MUTE button; simulator keeps Main LR ON for safety"
         >
-          <span className={`inline-flex items-center gap-1 ${focused ? 'text-xs' : 'text-[9px]'}`}>
-            <Power className={focused ? 'w-3.5 h-3.5' : 'w-2.5 h-2.5'} /> ON
+          <span className="inline-flex items-center gap-1 text-[9px]">
+            <Power className="w-2.5 h-2.5" /> ON
           </span>
-          {!focused && (
-            <span className="text-[6.5px] font-normal text-cyan-200/80">HW has LR Mute</span>
-          )}
+          <span className="text-[6.5px] font-normal text-cyan-200/80">HW has LR Mute</span>
         </div>
-      )}
+      ) : null}
 
-      <div className={`flex items-stretch justify-center ${focused ? 'gap-1.5' : 'gap-0.5'} w-full flex-1`}>
+      <div className={`flex items-center justify-center ${focused ? 'gap-1.5' : 'gap-0.5'} w-full flex-1`}>
         <div
-          className={`relative ${focused ? 'h-44 w-5' : 'h-36 w-3.5'} shrink-0 select-none`}
+          className={`relative ${focused ? 'h-36 w-5' : 'h-36 w-3.5'} shrink-0 select-none`}
           aria-hidden="true"
         >
           {FADER_SCALE_MARKS.map((mark) => {
@@ -497,7 +500,7 @@ export function FaderBank({
         </div>
         <VerticalFader
           value={activeSendBus ? state.auxMasters[activeSendBus].faderDb : state.lrFaderDb}
-          heightClass={focused ? 'h-44' : 'h-36'}
+          heightClass="h-36"
           accent="master"
           highlightZeroLine={tourOpen && activeTourZone === 3}
           ariaLabel={`${activeMixMeta.label} master fader`}
@@ -511,113 +514,128 @@ export function FaderBank({
         />
       </div>
 
-      <div className={`${focused ? 'text-sm' : 'text-[10px]'} font-mono font-bold text-rose-300`}>
+      <div className={`${focused ? 'text-xs leading-none' : 'text-[10px]'} font-mono font-bold text-rose-300`}>
         {formatDb(activeSendBus ? state.auxMasters[activeSendBus].faderDb : state.lrFaderDb)} dB
       </div>
     </div>
   );
 
-  const renderMixSelectColumn = (focused = false) => (
-    <div
-      className={`${
-        focused ? 'w-[116px] p-2.5 gap-2' : 'w-[66px] p-1.5 gap-1.5'
-      } shrink-0 rounded-xl bg-[#0d121c] border border-[#242e40] flex flex-col justify-between transition-all ${
-        tourOpen && activeTourZone === 7 ? 'ring-2 ring-amber-400 bg-amber-400/5' : ''
-      }`}
-    >
-      <div className={focused ? 'space-y-1.5' : 'space-y-1'}>
-        <div
-          className={`flex items-center justify-center gap-0.5 font-mono uppercase tracking-wider text-slate-400 font-bold ${
-            focused ? 'text-xs' : 'text-[7px]'
-          }`}
-        >
-          <span>Mix</span>
-          {tourOpen && (
-            <TourHotspotBadge zone={7} activeZone={activeTourZone} onSelect={onSelectTourZone} />
-          )}
-        </div>
+  const renderMixSelectColumn = (focused = false) => {
+    const mixTarget = stepGuideTarget ?? activeGuide?.target ?? null;
+    const visibleAuxMixButtons = focused
+      ? auxMixButtons.filter(
+          (mix) =>
+            state.activeMix === mix.id ||
+            mix.id === focusedAuxBus ||
+            mixTarget === MIX_GUIDE_TARGETS[mix.id],
+        )
+      : auxMixButtons;
+    const showFxInColumn = focused && showFx1InFocused;
 
-        <button
-          type="button"
-          aria-pressed={state.activeMix === 'LR'}
-          title={lrButtonMeta.description}
-          onClick={() => dispatch({ type: 'SET_MIX', mix: lrButtonMeta.id })}
-          className={`w-full ${
-            focused ? 'py-2.5 px-2 rounded-lg' : 'py-2 px-1 rounded-md'
-          } border text-center transition-all cursor-pointer ${
-            state.activeMix === 'LR' ? lrButtonMeta.activeClass : lrButtonMeta.idleClass
-          } ${tourOpen && activeTourZone === 9 ? 'ring-2 ring-amber-400' : ''} ${guideRingClass(targetLr)}`}
-        >
-          <div className={`${focused ? 'text-sm' : 'text-[11px]'} font-black font-mono leading-none`}>
-            {lrButtonMeta.label}
-          </div>
+    return (
+      <div
+        className={`${
+          focused ? 'w-[108px] p-2 gap-1.5 justify-start' : 'w-[66px] p-1.5 gap-1.5 justify-between'
+        } shrink-0 rounded-xl bg-[#0d121c] border border-[#242e40] flex flex-col transition-all ${
+          tourOpen && activeTourZone === 7 ? 'ring-2 ring-amber-400 bg-amber-400/5' : ''
+        }`}
+      >
+        <div className={focused ? 'space-y-1.5' : 'space-y-1'}>
           <div
-            className={`${focused ? 'text-[11px] mt-1' : 'text-[7px] mt-0.5'} font-semibold leading-none ${
-              state.activeMix === 'LR' ? 'opacity-90' : 'text-blue-200/80'
+            className={`flex items-center justify-center gap-0.5 font-mono uppercase tracking-wider text-slate-400 font-bold ${
+              focused ? 'text-xs' : 'text-[7px]'
             }`}
           >
-            {lrButtonMeta.sub}
+            <span>Mix</span>
+            {tourOpen && (
+              <TourHotspotBadge zone={7} activeZone={activeTourZone} onSelect={onSelectTourZone} />
+            )}
           </div>
-          {targetLr && <GuideNextBadge />}
-        </button>
-      </div>
 
-      <div className={`flex flex-col ${focused ? 'gap-2' : 'gap-1.5'} flex-1 justify-end`}>
-        {!focused && (
-          <div className="text-[7px] font-mono uppercase text-center text-slate-500 tracking-wider">
-            Aux 1–3
-          </div>
-        )}
-        {auxMixButtons.map((mix) => {
-          const active = state.activeMix === mix.id;
-          const targetMix = isGuideTarget(activeGuide, MIX_GUIDE_TARGETS[mix.id]);
-          return (
-            <button
-              key={mix.id}
-              type="button"
-              aria-pressed={active}
-              title={mix.description}
-              onClick={() => dispatch({ type: 'SET_MIX', mix: mix.id })}
-              className={`w-full ${
-                focused ? 'py-2.5 px-2 rounded-lg' : 'py-2 px-1 rounded-md'
-              } border text-center transition-all cursor-pointer ${
-                active ? mix.activeClass : mix.idleClass
-              } ${guideRingClass(targetMix)}`}
-            >
-              <div className={`${focused ? 'text-sm' : 'text-[10px]'} font-black font-mono leading-none`}>
-                {mix.label}
-              </div>
-              <div
-                className={`${focused ? 'text-[11px] mt-1' : 'text-[7px] mt-0.5'} font-semibold leading-none ${
-                  active ? 'opacity-95' : 'text-blue-200/75'
-                }`}
-              >
-                {mix.sub}
-              </div>
-              {targetMix && <GuideNextBadge />}
-            </button>
-          );
-        })}
-        {focused && showFx1InFocused && (
           <button
             type="button"
-            aria-pressed={state.activeMix === 'FX1'}
-            title={fxButtonMeta.description}
-            onClick={() => dispatch({ type: 'SET_MIX', mix: 'FX1' })}
-            className={`w-full py-2.5 px-2 rounded-lg border text-center transition-all cursor-pointer ${
-              state.activeMix === 'FX1' ? fxButtonMeta.activeClass : fxButtonMeta.idleClass
-            } ${guideRingClass(targetFx1)}`}
+            aria-pressed={state.activeMix === 'LR'}
+            title={lrButtonMeta.description}
+            onClick={() => dispatch({ type: 'SET_MIX', mix: lrButtonMeta.id })}
+            className={`w-full ${
+              focused ? 'py-2 px-1.5 rounded-lg' : 'py-2 px-1 rounded-md'
+            } border text-center transition-all cursor-pointer ${
+              state.activeMix === 'LR' ? lrButtonMeta.activeClass : lrButtonMeta.idleClass
+            } ${tourOpen && activeTourZone === 9 ? 'ring-2 ring-amber-400' : ''} ${guideRingClass(targetLr)}`}
           >
-            <div className="text-sm font-black font-mono leading-none">{fxButtonMeta.label}</div>
-            <div className="text-[11px] font-semibold mt-1 leading-none opacity-95">
-              {fxButtonMeta.sub}
+            <div className={`${focused ? 'text-sm' : 'text-[11px]'} font-black font-mono leading-none`}>
+              {lrButtonMeta.label}
             </div>
-            {targetFx1 && <GuideNextBadge />}
+            <div
+              className={`${focused ? 'text-[11px] mt-1' : 'text-[7px] mt-0.5'} font-semibold leading-none ${
+                state.activeMix === 'LR' ? 'opacity-90' : 'text-blue-200/80'
+              }`}
+            >
+              {lrButtonMeta.sub}
+            </div>
+            {targetLr && <GuideNextBadge />}
           </button>
+        </div>
+
+        {(visibleAuxMixButtons.length > 0 || showFxInColumn) && (
+          <div className={`flex flex-col ${focused ? 'gap-1.5' : 'gap-1.5 flex-1 justify-end'}`}>
+            {!focused && (
+              <div className="text-[7px] font-mono uppercase text-center text-slate-500 tracking-wider">
+                Aux 1–3
+              </div>
+            )}
+            {visibleAuxMixButtons.map((mix) => {
+              const active = state.activeMix === mix.id;
+              const targetMix = isGuideTarget(activeGuide, MIX_GUIDE_TARGETS[mix.id]);
+              return (
+                <button
+                  key={mix.id}
+                  type="button"
+                  aria-pressed={active}
+                  title={mix.description}
+                  onClick={() => dispatch({ type: 'SET_MIX', mix: mix.id })}
+                  className={`w-full ${
+                    focused ? 'py-2 px-1.5 rounded-lg' : 'py-2 px-1 rounded-md'
+                  } border text-center transition-all cursor-pointer ${
+                    active ? mix.activeClass : mix.idleClass
+                  } ${guideRingClass(targetMix)}`}
+                >
+                  <div className={`${focused ? 'text-sm' : 'text-[10px]'} font-black font-mono leading-none`}>
+                    {mix.label}
+                  </div>
+                  <div
+                    className={`${focused ? 'text-[11px] mt-1' : 'text-[7px] mt-0.5'} font-semibold leading-none ${
+                      active ? 'opacity-95' : 'text-blue-200/75'
+                    }`}
+                  >
+                    {mix.sub}
+                  </div>
+                  {targetMix && <GuideNextBadge />}
+                </button>
+              );
+            })}
+            {showFxInColumn && (
+              <button
+                type="button"
+                aria-pressed={state.activeMix === 'FX1'}
+                title={fxButtonMeta.description}
+                onClick={() => dispatch({ type: 'SET_MIX', mix: 'FX1' })}
+                className={`w-full py-2 px-1.5 rounded-lg border text-center transition-all cursor-pointer ${
+                  state.activeMix === 'FX1' ? fxButtonMeta.activeClass : fxButtonMeta.idleClass
+                } ${guideRingClass(targetFx1)}`}
+              >
+                <div className="text-sm font-black font-mono leading-none">{fxButtonMeta.label}</div>
+                <div className="text-[11px] font-semibold mt-1 leading-none opacity-95">
+                  {fxButtonMeta.sub}
+                </div>
+                {targetFx1 && <GuideNextBadge />}
+              </button>
+            )}
+          </div>
         )}
       </div>
-    </div>
-  );
+    );
+  };
 
   const renderLayerButtons = (vertical: boolean, focused = false) => (
     <div
@@ -656,9 +674,9 @@ export function FaderBank({
               vertical
                 ? 'w-full py-1 px-1.5 flex items-center justify-between'
                 : focused
-                  ? 'w-10 h-10 flex items-center justify-center'
+                  ? 'w-8 h-8 flex items-center justify-center'
                   : 'w-7 h-7 flex items-center justify-center'
-            } rounded-lg ${focused ? 'text-sm' : 'text-[10px]'} font-mono font-black border transition-colors cursor-pointer ${
+            } rounded-lg ${focused ? 'text-xs' : 'text-[10px]'} font-mono font-black border transition-colors cursor-pointer ${
               active
                 ? 'bg-emerald-400 text-slate-950 border-emerald-200 shadow-[0_0_8px_rgba(52,211,153,0.45)]'
                 : 'bg-[#161e2d] text-slate-300 border-slate-700 hover:border-slate-500'
@@ -773,28 +791,19 @@ export function FaderBank({
 
   if (focusedLabMode) {
     return (
-      <div className="space-y-4">
-        <div className="mx-auto max-w-fit rounded-2xl bg-[#0e131e] border border-[#242e40] text-slate-100 p-4 sm:p-5 shadow-xl space-y-4">
-          {isSendsOnFaders && (
-            <div className="rounded-lg px-3 py-1.5 border border-blue-400/50 bg-blue-500/15 text-blue-100 text-xs font-medium text-center">
-              <strong className="font-mono uppercase tracking-wider mr-1.5">
-                Sends on Faders: {activeMixMeta.label} ({activeMixMeta.sub})
-              </strong>
-              — click LR beside Master for Main Room.
-            </div>
-          )}
-
+      <div className="space-y-3">
+        <div className="mx-auto max-w-fit rounded-2xl bg-[#0e131e] border border-[#242e40] text-slate-100 p-3 sm:p-3.5 shadow-xl space-y-2.5">
           {(forceLayerBar || targetLayerBar) && renderLayerButtons(false, true)}
 
           <div
-            className={`flex items-stretch justify-center gap-4 sm:gap-5 ${
+            className={`flex items-stretch justify-center gap-3 sm:gap-4 ${
               compactFocusedStrip ? 'flex-wrap' : 'flex-wrap sm:flex-nowrap'
             }`}
           >
-            <div className={`flex items-stretch justify-center gap-3 ${compactFocusedStrip ? 'flex-wrap' : ''}`}>
+            <div className={`flex items-stretch justify-center gap-2.5 ${compactFocusedStrip ? 'flex-wrap' : ''}`}>
               {focusedChannels.map((ch, idx) => renderChannelStrip(ch, idx === 0, true))}
             </div>
-            <div className="flex items-stretch gap-3 sm:pl-4 sm:border-l sm:border-slate-800 shrink-0">
+            <div className="flex items-stretch gap-2.5 sm:pl-3.5 sm:border-l sm:border-slate-800 shrink-0">
               {renderMasterStrip(true)}
               {renderMixSelectColumn(true)}
             </div>

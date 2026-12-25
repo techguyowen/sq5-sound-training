@@ -1522,7 +1522,7 @@ export function PowerCommissionFlowDiagram() {
  * 4. PlatformTranslatorMapDiagram
  * ============================================================================ */
 
-type PlatformId = 'x32' | 'qu' | 'yamaha' | 'analog';
+type PlatformId = 'si-impact' | 'x32' | 'qu' | 'yamaha' | 'analog';
 
 interface TranslatorRow {
   category: string;
@@ -1535,6 +1535,42 @@ const PLATFORM_META: Record<
   PlatformId,
   { name: string; subtitle: string; rows: readonly TranslatorRow[] }
 > = {
+  'si-impact': {
+    name: 'Soundcraft Si Impact',
+    subtitle: 'Your church’s previous console mapped directly to SQ-5 + AR2412 + 8 × ME-500 + 3 × ME-1',
+    rows: [
+      {
+        category: 'Surface, Layers & TOTEM',
+        legacyTerm: '24 input faders + L/R/Mono, 4 layers (A–D), 5" screen; TOTEM FaderGlow (Yellow Pre Aux, Green Post Aux, Orange Matrix, Red GEQ, Cyan FX, Blue VCA)',
+        sq5Term: '16 faders + Master, 6 layers (A–F), 7" screen + Touch & Turn; far-right Mix Select column',
+        watchout: 'No FaderGlow tracks on SQ-5 — check Mix Select colors (LR white/cyan, Aux blue, Group magenta, FX blue) + GEQ Fader Flip.',
+      },
+      {
+        category: 'Buses, VCAs & Solo',
+        legacyTerm: 'Up to 20 subgroup/aux buses + 4 matrices, 8 VCAs, 8 Mute Groups, Solo (PFL/AFL)',
+        sq5Term: '12 stereo-capable flexi-mixes + 3 stereo Matrices, 8 DCAs, 8 Mute Groups, amber PAFL',
+        watchout: 'Unassign channels from direct LR when routing through an Audio Group; clear PAFL right after checking.',
+      },
+      {
+        category: 'Stagebox & Remote Apps',
+        legacyTerm: '32 local (24 XLR + 8 combo), 16 XLR outs; Mini Stagebox 16i/32i (MADI/Cat5); ViSi Remote / ViSi Listen',
+        sq5Term: '16 local XLR + our AR2412 (24×12, 48 kHz dSNAKE w/ Monitor port → 8 × ME-500 + 3 × ME-1) · SQ-MixPad / SQ4You / Mixing Station',
+        watchout: 'Up to 3 SQ-MixPad + SQ4You = 8 TOTAL combined apps (team runs Mixing Station day to day — learn the physical SQ-5 first); run STP EtherCON (DX168 has NO ME port).',
+      },
+      {
+        category: 'Comp, FX, GEQ & AMM',
+        legacyTerm: 'Comp: −52 to −6 dBFS • 4 Lexicon FX + BSS GEQ on every bus • No built-in automixer',
+        sq5Term: 'Comp: −46 to +18 dB (0 = −18 dBFS) • 8 RackExtra FX (4 send + 4 insert) + 28-band GEQ • D-Classic AMM',
+        watchout: 'SQ-5 −20 dB hits like Si Impact −38 dBFS! AMM lives in Utility > AMM — spoken mics only.',
+      },
+      {
+        category: 'Scene Safety',
+        legacyTerm: 'Recall / Isolate Safes',
+        sq5Term: '3-tier: Global Filter, Recall Filter & Channel Safes',
+        watchout: 'Global Filter locks categories board-wide; Channel Safes lock whole strips like Ch 1 Pastor.',
+      },
+    ],
+  },
   x32: {
     name: 'X32 / M32',
     subtitle: 'Behringer / Midas habits mapped to SQ-5 96 kHz architecture',
@@ -1682,7 +1718,7 @@ const PLATFORM_META: Record<
 };
 
 export function PlatformTranslatorMapDiagram() {
-  const [platform, setPlatform] = useState<PlatformId>('x32');
+  const [platform, setPlatform] = useState<PlatformId>('si-impact');
   const active = PLATFORM_META[platform];
 
   return (
@@ -1705,6 +1741,7 @@ export function PlatformTranslatorMapDiagram() {
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Source console platform">
         {(
           [
+            { id: 'si-impact', label: 'Soundcraft Si Impact' },
             { id: 'x32', label: 'X32 / M32' },
             { id: 'qu', label: 'A&H Qu' },
             { id: 'yamaha', label: 'Yamaha TF / QL / CL' },

@@ -305,8 +305,8 @@ export function TourAndMissionBar({
 
   if (isInLabsMode && activeMission) {
     return (
-      <div className="no-print space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+      <div className="no-print space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             {returnLessonTitle && onReturnToLesson && (
               <button
@@ -382,12 +382,12 @@ export function TourAndMissionBar({
         {activeStep && (
           <section
             aria-label="Current exercise step"
-            className="text-center max-w-2xl mx-auto space-y-1.5 py-1"
+            className="text-center max-w-4xl mx-auto space-y-1 py-0.5"
           >
             <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-[var(--accent-cyan)] text-xs font-mono font-bold uppercase tracking-wider">
               Step {activeStepNumber} of {stepResults.length}
             </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] leading-snug">
+            <h2 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] leading-snug">
               {activeStep.instruction}
             </h2>
             {stepGuide?.cueText && (

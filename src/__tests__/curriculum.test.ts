@@ -421,6 +421,7 @@ describe('GLOSSARY_ENTRIES and TRANSLATOR_ENTRIES data integrity', () => {
 
       expect(entry.concept.trim().length).toBeGreaterThan(0);
       expect(entry.sq5Term.trim().length).toBeGreaterThan(0);
+      expect(entry.siImpactTerm.trim().length).toBeGreaterThan(0);
       expect(entry.x32Term.trim().length).toBeGreaterThan(0);
       expect(entry.quTerm.trim().length).toBeGreaterThan(0);
       expect(entry.analogYamahaTerm.trim().length).toBeGreaterThan(0);

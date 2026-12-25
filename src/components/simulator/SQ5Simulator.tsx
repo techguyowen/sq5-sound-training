@@ -37,11 +37,12 @@ function resolveMissionId(candidate?: string | null): string | null {
   return SIMULATOR_MISSIONS.some((m) => m.id === candidate) ? candidate : null;
 }
 
-type LabPanel = 'faders' | 'strip' | 'screen' | 'eq';
+type LabPanel = 'faders' | 'strip' | 'screen' | 'eq' | 'softkeys';
 
 function panelFor(target: SimulatorGuideTarget): LabPanel {
   if (target === 'strip-peq' || target === 'mix-fx1') return 'eq';
-  if (target.startsWith('strip-') || target === 'channel-strip' || target === 'softkeys') return 'strip';
+  if (target === 'softkeys') return 'softkeys';
+  if (target.startsWith('strip-') || target === 'channel-strip') return 'strip';
   if (/^(screen-tabs|io-|routing-|setup-|scenes-|fx-|meters-)/.test(target)) return 'screen';
   return 'faders';
 }
@@ -51,6 +52,7 @@ interface StepFocusConfig {
   channelIds?: readonly string[];
   showDcas?: boolean;
   showFx1?: boolean;
+  focusedAuxBus?: SQ5SendBus;
   showCompanionScreen?: boolean;
   showCompanionFaders?: boolean;
   showRightSoftKeys?: boolean;
@@ -70,22 +72,28 @@ function getStepFocusConfig(
       return { panel: 'faders', channelIds: ['ch1', 'ch6'] };
     }
     if (stepId === 'sermon-open-media') {
-      return { panel: 'strip', showRightSoftKeys: true, showCh12Mute: true };
+      return { panel: 'softkeys', showRightSoftKeys: true, showCh12Mute: true };
     }
   }
   if (missionId === 'lab-iem-sends-on-faders') {
     if (stepId === 'iem-raise-sends') {
-      return { panel: 'faders', channelIds: ['ch3', 'ch5', 'ch6'] };
+      return { panel: 'faders', channelIds: ['ch3', 'ch5', 'ch6'], focusedAuxBus: 'Aux1' };
     }
     if (stepId === 'iem-prefader-and-master') {
-      return { panel: 'screen', showCompanionFaders: true, channelIds: ['ch3'] };
+      return { panel: 'screen', showCompanionFaders: true, channelIds: ['ch3'], focusedAuxBus: 'Aux1' };
     }
   }
-  if (missionId === 'lab-livestream-bus-output' && stepId === 'ls-raise-sends') {
-    return {
-      panel: 'faders',
-      channelIds: ['ch1', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', 'ch8', 'ch9', 'ch10', 'ch11'],
-    };
+  if (missionId === 'lab-livestream-bus-output') {
+    if (stepId === 'ls-unmute-master') {
+      return { panel: 'faders', focusedAuxBus: 'Aux3' };
+    }
+    if (stepId === 'ls-raise-sends') {
+      return {
+        panel: 'faders',
+        channelIds: ['ch1', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', 'ch8', 'ch9', 'ch10', 'ch11'],
+        focusedAuxBus: 'Aux3',
+      };
+    }
   }
   if (missionId === 'lab-dca-mutegroup-softkey' && stepId === 'dca-ride-fader') {
     return { panel: 'faders', showDcas: true };
@@ -96,11 +104,16 @@ function getStepFocusConfig(
   if (missionId === 'lab-pro-rescue-botched' && stepId === 'pro4-panic-reset') {
     return { panel: 'faders', showCompanionScreen: true };
   }
-  if (missionId === 'puzzle-silent-livestream' && stepId === 'diag-ls-sends') {
-    return { panel: 'faders', channelIds: ['ch1', 'ch3'] };
+  if (missionId === 'puzzle-silent-livestream') {
+    if (stepId === 'diag-ls-sends') {
+      return { panel: 'faders', channelIds: ['ch1', 'ch3'], focusedAuxBus: 'Aux3' };
+    }
+    if (stepId === 'diag-ls-unmute') {
+      return { panel: 'faders', focusedAuxBus: 'Aux3' };
+    }
   }
   if (target === 'softkeys') {
-    return { panel: 'strip', showRightSoftKeys: true };
+    return { panel: 'softkeys' };
   }
 
   return { panel: basePanel, showFx1: target === 'mix-fx1' };
@@ -499,60 +512,52 @@ export function SQ5Simulator({
     );
   };
 
-  const renderFocusedExtras = () => {
-    if (!stepFocus.showRightSoftKeys && !stepFocus.showCh12Mute && !stepFocus.showCh9Mute) {
-      return null;
-    }
-    const rightSoftKeys = state.softKeys.filter((sk) => sk.id === 7 || sk.id === 8);
-    const ch12 = state.channels.ch12;
-    const ch9 = state.channels.ch9;
-
+  const renderFocusedSoftKey = (sk: SQ5ConsoleState['softKeys'][number]) => {
+    const isMute = sk.action.startsWith('mute-group-');
+    const isRec = sk.action === 'sq-drive-rec';
+    const activeStyle =
+      isMute || isRec
+        ? 'bg-rose-600 border-rose-400 text-white shadow-[0_0_10px_rgba(239,68,68,0.5)]'
+        : 'bg-cyan-500 border-cyan-300 text-slate-950 shadow-[0_0_10px_rgba(6,182,212,0.45)]';
     return (
-      <div className="rounded-xl bg-[#131926] border border-[#263042] p-3.5 space-y-3 text-slate-100">
-        {stepFocus.showRightSoftKeys && (
-          <div className="space-y-2">
-            <div className="text-xs font-mono font-bold uppercase tracking-wider text-slate-300">
-              SoftKeys 7–8
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {rightSoftKeys.map((sk) => {
-                const isMute = sk.action.startsWith('mute-group-');
-                const activeStyle = isMute
-                  ? 'bg-rose-600 border-rose-400 text-white shadow-[0_0_10px_rgba(239,68,68,0.5)]'
-                  : 'bg-cyan-500 border-cyan-300 text-slate-950 shadow-[0_0_10px_rgba(6,182,212,0.45)]';
-                return (
-                  <button
-                    key={sk.id}
-                    type="button"
-                    aria-pressed={sk.active}
-                    aria-label={`SoftKey ${sk.id}: ${sk.label}`}
-                    onClick={() =>
-                      dispatch({ type: 'TRIGGER_SOFTKEY', softKeyId: sk.id, timestampMs: Date.now() })
-                    }
-                    className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
-                      sk.active
-                        ? activeStyle
-                        : 'bg-[#1d2536] border-slate-700 text-slate-200 hover:border-slate-500'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-xs font-mono font-bold opacity-90">
-                      <span>SK{sk.id}</span>
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          sk.active ? 'bg-white' : 'bg-slate-600'
-                        }`}
-                      />
-                    </div>
-                    <div className="text-sm font-bold mt-1">{sk.label}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+      <button
+        key={sk.id}
+        type="button"
+        aria-pressed={sk.active}
+        aria-label={`SoftKey ${sk.id}: ${sk.label}`}
+        onClick={() =>
+          dispatch({ type: 'TRIGGER_SOFTKEY', softKeyId: sk.id, timestampMs: Date.now() })
+        }
+        className={`p-3 rounded-lg border text-left transition-all cursor-pointer ${
+          sk.active
+            ? activeStyle
+            : 'bg-[#1d2536] border-slate-700 text-slate-200 hover:border-slate-500'
+        }`}
+      >
+        <div className="flex items-center justify-between text-xs font-mono font-bold opacity-90">
+          <span>SK{sk.id}</span>
+          <span className={`w-2 h-2 rounded-full ${sk.active ? 'bg-white' : 'bg-slate-600'}`} />
+        </div>
+        <div className="text-sm font-bold mt-1">{sk.label}</div>
+      </button>
+    );
+  };
 
+  const renderFocusedSoftKeysPanel = () => {
+    const keys = stepFocus.showRightSoftKeys
+      ? state.softKeys.filter((sk) => sk.id === 7 || sk.id === 8)
+      : state.softKeys.filter((sk) => sk.id >= 1 && sk.id <= 6);
+    const ch12 = state.channels.ch12;
+    return (
+      <div className="max-w-xl mx-auto rounded-2xl bg-[#0e131e] border border-[#242e40] p-4 space-y-3 text-slate-100 shadow-xl">
+        <div className="text-xs font-mono font-bold uppercase tracking-wider text-slate-300">
+          {stepFocus.showRightSoftKeys ? 'SoftKeys 7–8' : 'SoftKeys 1–6'}
+        </div>
+        <div className={`grid gap-2.5 ${stepFocus.showRightSoftKeys ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
+          {keys.map(renderFocusedSoftKey)}
+        </div>
         {stepFocus.showCh12Mute && ch12 && (
-          <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-3">
+          <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-3">
             <div>
               <div className="text-xs font-mono text-slate-400">CH {ch12.number}</div>
               <div className="text-sm font-bold text-white">{ch12.name}</div>
@@ -572,28 +577,38 @@ export function SQ5Simulator({
             </button>
           </div>
         )}
+      </div>
+    );
+  };
 
-        {stepFocus.showCh9Mute && ch9 && (
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="text-xs font-mono text-slate-400">CH {ch9.number}</div>
-              <div className="text-sm font-bold text-white">{ch9.name}</div>
-            </div>
-            <button
-              type="button"
-              aria-pressed={ch9.muted}
-              aria-label={`Toggle Mute for Ch ${ch9.number} (${ch9.name})`}
-              onClick={() => dispatch({ type: 'TOGGLE_MUTE', channelId: ch9.id })}
-              className={`px-4 py-2 rounded-lg text-xs font-mono font-black border transition-all cursor-pointer ${
-                ch9.muted
-                  ? 'bg-rose-600 border-rose-400 text-white shadow-[0_0_10px_rgba(239,68,68,0.55)]'
-                  : 'bg-[#1d2536] border-slate-700 text-slate-200 hover:border-slate-500'
-              }`}
-            >
-              {ch9.muted ? 'MUTED' : 'MUTE'}
-            </button>
+  const renderFocusedExtras = () => {
+    if (!stepFocus.showCh9Mute) {
+      return null;
+    }
+    const ch9 = state.channels.ch9;
+    if (!ch9) return null;
+
+    return (
+      <div className="rounded-xl bg-[#131926] border border-[#263042] p-3.5 text-slate-100">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-mono text-slate-400">CH {ch9.number}</div>
+            <div className="text-sm font-bold text-white">{ch9.name}</div>
           </div>
-        )}
+          <button
+            type="button"
+            aria-pressed={ch9.muted}
+            aria-label={`Toggle Mute for Ch ${ch9.number} (${ch9.name})`}
+            onClick={() => dispatch({ type: 'TOGGLE_MUTE', channelId: ch9.id })}
+            className={`px-4 py-2 rounded-lg text-xs font-mono font-black border transition-all cursor-pointer ${
+              ch9.muted
+                ? 'bg-rose-600 border-rose-400 text-white shadow-[0_0_10px_rgba(239,68,68,0.55)]'
+                : 'bg-[#1d2536] border-slate-700 text-slate-200 hover:border-slate-500'
+            }`}
+          >
+            {ch9.muted ? 'MUTED' : 'MUTE'}
+          </button>
+        </div>
       </div>
     );
   };
@@ -605,7 +620,7 @@ export function SQ5Simulator({
     focusedChannelIds.some((id) => !state.layerChannels[state.activeLayer].includes(id));
 
   return (
-    <div className={activeMission ? 'space-y-4' : 'space-y-2'}>
+    <div className={activeMission ? 'space-y-2.5' : 'space-y-2'}>
       <div className="print-only hidden rounded-lg border border-slate-500 p-3 text-xs text-slate-800">
         Interactive Allen &amp; Heath SQ-5 Simulator controls are hidden in print view. Active mission:{' '}
         <strong>{activeMission ? activeMission.title : 'Free-Play Sandbox'}</strong>.
@@ -652,7 +667,7 @@ export function SQ5Simulator({
       {activeMission && !allStepsDone && (
         <section
           aria-label="Focused SQ-5 Exercise Controls"
-          className="no-print space-y-4"
+          className="no-print space-y-2.5"
         >
           {stepFocus.panel === 'faders' && (
             <FaderBank
@@ -666,13 +681,17 @@ export function SQ5Simulator({
               activeTourZone={activeTourZone}
               onSelectTourZone={handleSelectTourZone}
               activeGuide={activeGuide}
+              stepGuideTarget={stepGuide?.target ?? null}
               focusedLabMode
               focusedChannelIds={focusedChannelIds}
               forceLayerBar={focusedNeedsLayerBar}
+              focusedAuxBus={stepFocus.focusedAuxBus ?? null}
               showDcasInFocused={stepFocus.showDcas}
               showFx1InFocused={stepFocus.showFx1}
             />
           )}
+
+          {stepFocus.panel === 'softkeys' && renderFocusedSoftKeysPanel()}
 
           {stepFocus.panel === 'strip' && (() => {
             const extras = renderFocusedExtras();
@@ -763,9 +782,11 @@ export function SQ5Simulator({
               activeTourZone={activeTourZone}
               onSelectTourZone={handleSelectTourZone}
               activeGuide={activeGuide}
+              stepGuideTarget={stepGuide?.target ?? null}
               focusedLabMode
               focusedChannelIds={focusedChannelIds}
               forceLayerBar={focusedNeedsLayerBar}
+              focusedAuxBus={stepFocus.focusedAuxBus ?? null}
             />
           )}
         </section>

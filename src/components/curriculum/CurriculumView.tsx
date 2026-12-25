@@ -89,6 +89,42 @@ function getCourseSectionLabel(track: TrackId, order: number): string {
   return 'Acoustics & Fixes';
 }
 
+const TRAILING_CUE_STOP =
+  /^(?:=|&|\+|→|—|–|-|>|and|or|the|to|for|in|of|with|a|an|by|from|vs\.?|into|on|at|is|are|be|as|that|which|than|not|plus|your|their|its|this|these|our|my|any|some|both|all|between|across|while|when|where|without|using|via)$/i;
+
+function toShortCue(text: string): string {
+  const cleaned = text
+    .replace(/\s*\([^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const segments = cleaned.split(/(?<!\bvs)(?<!\be\.g)(?<!\bi\.e)[.!?]\s+|;\s+|\s+—\s+/i);
+  const cue = (segments[0] ?? cleaned).trim();
+  const words = cue.split(/\s+/).filter(Boolean);
+
+  if (words.length > 10) {
+    if (!/^(if|when|after|once|while|before)\b/i.test(cue)) {
+      const commaIdx = cue.indexOf(', ');
+      if (commaIdx > 0) {
+        const beforeComma = cue.slice(0, commaIdx).trim();
+        const prefixCount = beforeComma.split(/\s+/).filter(Boolean).length;
+        if (prefixCount >= 4 && prefixCount <= 10) {
+          return beforeComma.replace(/[,;:\s]+$/, '');
+        }
+      }
+    }
+    const trimmed = words.slice(0, 10);
+    while (
+      trimmed.length > 4 &&
+      TRAILING_CUE_STOP.test(trimmed[trimmed.length - 1].replace(/[,;:]+$/, ''))
+    ) {
+      trimmed.pop();
+    }
+    return `${trimmed.join(' ').replace(/[,;:\s–—-]+$/, '')}…`;
+  }
+
+  return cue.replace(/[,;:\s]+$/, '');
+}
+
 type LessonViewMode = 'landing' | 'full' | 'index';
 
 function findGlossary(id: string): InlineTermDef | null {
@@ -472,7 +508,6 @@ export function CurriculumView({
   const [activeTrack, setActiveTrack] = useState<TrackId>(resolvedInitialTrack);
   const [query, setQuery] = useState('');
   const [viewMode, setViewMode] = useState<LessonViewMode>('landing');
-  const [pendingScrollToQuiz, setPendingScrollToQuiz] = useState(false);
   const [glossaryPeekOpen, setGlossaryPeekOpen] = useState(false);
   const [glossaryPeekQuery, setGlossaryPeekQuery] = useState('');
   const [activePopover, setActivePopover] = useState<{
@@ -1084,14 +1119,6 @@ export function CurriculumView({
     }
   }, [activeLesson?.id, stopSpeech]);
 
-  useEffect(() => {
-    if (viewMode !== 'full' || !pendingScrollToQuiz) return;
-    setPendingScrollToQuiz(false);
-    requestAnimationFrame(() => {
-      document.getElementById('lesson-quiz')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }, [viewMode, pendingScrollToQuiz]);
-
   useEffect(() => () => stopSpeech(), [stopSpeech]);
 
   const relatedMission = useMemo(() => {
@@ -1325,7 +1352,7 @@ export function CurriculumView({
       : activeLesson.estimatedMinutes
     : 0;
   const landingPoints = activeLesson
-    ? (activeLesson.summaryCard?.points ?? activeLesson.learningObjectives).slice(0, 4)
+    ? (activeLesson.summaryCard?.points ?? activeLesson.learningObjectives).slice(0, 4).map(toShortCue)
     : [];
   const hasQuiz = activeLesson ? activeLesson.quiz.length > 0 : false;
 
@@ -1336,11 +1363,6 @@ export function CurriculumView({
       title: activeLesson.title,
       track: activeLesson.track,
     });
-  };
-
-  const openFullQuiz = () => {
-    setViewMode('full');
-    setPendingScrollToQuiz(true);
   };
 
   const scrollToQuiz = () => {
@@ -1633,9 +1655,9 @@ export function CurriculumView({
 
               {landingPoints.length > 0 && (
                 <ul className="space-y-4">
-                  {landingPoints.map((point) => (
+                  {landingPoints.map((point, idx) => (
                     <li
-                      key={point}
+                      key={`${idx}-${point}`}
                       className="flex items-start gap-3 text-base leading-relaxed text-[var(--text-primary)]"
                     >
                       <span
@@ -1650,9 +1672,9 @@ export function CurriculumView({
             </div>
           ) : (
             <ul className="space-y-4 max-w-2xl">
-              {landingPoints.map((point) => (
+              {landingPoints.map((point, idx) => (
                 <li
-                  key={point}
+                  key={`${idx}-${point}`}
                   className="flex items-start gap-3 text-base leading-relaxed text-[var(--text-primary)]"
                 >
                   <span
@@ -1673,7 +1695,7 @@ export function CurriculumView({
                   onClick={launchActiveMission}
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-[var(--accent-cyan)] text-slate-950 hover:brightness-110 transition-all shadow-sm"
                 >
-                  <span>Try it on the simulator</span>
+                  <span>Try on simulator</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
                 <button
@@ -1684,7 +1706,7 @@ export function CurriculumView({
                   }}
                   className="text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline transition-colors"
                 >
-                  Read the full lesson
+                  Full lesson
                 </button>
               </>
             ) : (
@@ -1696,18 +1718,8 @@ export function CurriculumView({
                 }}
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-[var(--accent-cyan)] text-slate-950 hover:brightness-110 transition-all shadow-sm"
               >
-                <span>Read the full lesson</span>
+                <span>Read lesson</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
-            )}
-
-            {hasQuiz && (
-              <button
-                type="button"
-                onClick={openFullQuiz}
-                className="text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline transition-colors"
-              >
-                Quiz
               </button>
             )}
 
@@ -1738,7 +1750,7 @@ export function CurriculumView({
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4" />
-                  <span>Back to lesson overview</span>
+                  <span>Back</span>
                 </button>
                 <span className="font-mono font-semibold text-[var(--text-muted)]">
                   Lesson {lessonNumber} of {trackLessons.length}
@@ -1929,11 +1941,6 @@ export function CurriculumView({
                         Browser Voice
                       </span>
                     )}
-                    {useNeuralAudio && audioDuration > 0 && (
-                      <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                        {formatAudioTime(audioDuration)}
-                      </span>
-                    )}
                   </div>
 
                   <div
@@ -2075,7 +2082,7 @@ export function CurriculumView({
                   </div>
                   {activeTimings && (
                     <p className="text-[11px] text-[var(--text-muted)]">
-                      Right-click any word in the lesson to start audio from that point.
+                      Right-click any word to play from there.
                     </p>
                   )}
                 </div>
@@ -2398,9 +2405,6 @@ export function CurriculumView({
                         {retryMissedIds && retryMissedIds.length > 0
                           ? `Retrying Missed Questions (${displayedQuestions.length})`
                           : 'Knowledge Check'}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider badge-slate">
-                        Optional
                       </span>
                     </h2>
                     <p className="text-sm text-[var(--text-secondary)] mt-0.5">

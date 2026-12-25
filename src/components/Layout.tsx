@@ -28,10 +28,10 @@ interface LayoutProps {
 
 const NAV_ITEMS: { id: AppView; label: string; shortLabel: string; icon: typeof Home }[] = [
   { id: 'dashboard', label: 'Home', shortLabel: 'Home', icon: Home },
-  { id: 'curriculum', label: 'Courses', shortLabel: 'Courses', icon: BookOpen },
-  { id: 'simulator', label: 'SQ-5 Simulator', shortLabel: 'SQ-5', icon: Sliders },
-  { id: 'drills', label: 'Crisis Drills', shortLabel: 'Drills', icon: AlertTriangle },
-  { id: 'tools', label: 'Booth Tools', shortLabel: 'Tools', icon: ClipboardList },
+  { id: 'curriculum', label: 'Lessons', shortLabel: 'Lessons', icon: BookOpen },
+  { id: 'simulator', label: 'Simulator', shortLabel: 'SQ-5', icon: Sliders },
+  { id: 'drills', label: 'Drills', shortLabel: 'Drills', icon: AlertTriangle },
+  { id: 'tools', label: 'Sunday', shortLabel: 'Sunday', icon: ClipboardList },
 ];
 
 export function Layout({
@@ -123,7 +123,7 @@ export function Layout({
             className="flex items-center gap-2 text-left group min-w-0 shrink-0"
           >
             <span className="text-sm sm:text-base font-bold tracking-tight text-[var(--text-primary)] group-hover:text-[var(--accent-cyan)] transition-colors whitespace-nowrap">
-              Church Sound Academy
+              SQ-5 Training
             </span>
           </button>
 
@@ -150,21 +150,7 @@ export function Layout({
             })}
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenSearch}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/50 transition-colors"
-              aria-label="Open global search (Command K)"
-              title="Search (Cmd+K / Ctrl+K)"
-            >
-              <Search className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
-              <span className="hidden sm:inline">Search</span>
-              <kbd className="hidden sm:inline px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
-                ⌘K
-              </kbd>
-            </button>
-
+          <div className="flex items-center shrink-0">
             <div className="relative" ref={prefsRef}>
               <button
                 ref={prefsButtonRef}
@@ -174,27 +160,45 @@ export function Layout({
                   setConfirmReset(false);
                   setPrefsOpen((open) => !open);
                 }}
-                aria-label="Preferences"
+                aria-label="Menu and settings"
                 aria-haspopup="menu"
                 aria-expanded={prefsOpen}
-                title="Preferences: theme, progress, backup and reset"
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                title="Menu and settings"
+                className={`flex items-center justify-center p-2 rounded-lg border transition-colors ${
                   prefsOpen
                     ? 'border-[var(--accent-cyan)]/60 bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/50'
                 }`}
               >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span className="sr-only sm:not-sr-only sm:inline">Preferences</span>
+                <SlidersHorizontal className="w-4 h-4" />
               </button>
 
               {prefsOpen && (
                 <div
                   role="menu"
-                  aria-label="Preferences"
+                  aria-label="Menu and settings"
                   className="absolute right-0 mt-2 w-72 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl p-4 space-y-3.5 z-50"
                 >
-                  <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      closePrefs();
+                      onOpenSearch();
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/50 transition-colors"
+                    aria-label="Search lessons and tools (Command K)"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Search className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+                      <span>Search</span>
+                    </span>
+                    <kbd className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
+                      ⌘K
+                    </kbd>
+                  </button>
+
+                  <div className="border-t border-[var(--border-subtle)] pt-3 space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-medium text-[var(--text-muted)]">Progress</span>
                       <span className="font-mono font-semibold text-[var(--text-primary)]">

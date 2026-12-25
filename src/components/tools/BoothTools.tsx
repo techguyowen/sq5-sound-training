@@ -97,14 +97,6 @@ function isSafetyChecklistDetail(detail: string): boolean {
   return SAFETY_DETAIL_PATTERN.test(detail);
 }
 
-const GLOSSARY_CATEGORIES: (GlossaryCategory | 'All')[] = [
-  'All',
-  'SQ-5 Buttons & Screen',
-  'Audio Basics',
-  'Cables & Stage',
-  'Mixing & Routing',
-];
-
 function getGlossaryCategoryBadgeClass(category: GlossaryCategory): string {
   switch (category) {
     case 'SQ-5 Buttons & Screen':
@@ -238,7 +230,6 @@ export function BoothTools({
   const [glossarySearch, setGlossarySearch] = useState(
     initialTab === 'glossary' ? initialSearch : '',
   );
-  const [glossaryCategory, setGlossaryCategory] = useState<GlossaryCategory | 'All'>('All');
   const [selectedGlossaryId, setSelectedGlossaryId] = useState<string | null>(() => {
     if (initialTab !== 'glossary' || !initialSearch.trim()) return null;
     const q = initialSearch.trim().toLowerCase();
@@ -260,6 +251,8 @@ export function BoothTools({
   const [huddleAudience, setHuddleAudience] = useState<'All' | MentorHuddleCard['audience']>('All');
   const [printingHuddleId, setPrintingHuddleId] = useState<string | null>(null);
   const [printingPocketCard, setPrintingPocketCard] = useState(false);
+  const [showFullQuickRef, setShowFullQuickRef] = useState(false);
+  const [showOtherBoards, setShowOtherBoards] = useState(false);
   const [showSignOffCard, setShowSignOffCard] = useState(false);
 
   const [deckFilter, setDeckFilter] = useState<FlashcardDeckFilter>('all');
@@ -279,7 +272,6 @@ export function BoothTools({
       setShowLanding(false);
       if (initialTab === 'glossary') {
         setGlossarySearch(initialSearch);
-        setGlossaryCategory('All');
         const q = trimmed.toLowerCase();
         const matches = GLOSSARY_ENTRIES.filter(
           (entry) =>
@@ -348,24 +340,30 @@ export function BoothTools({
 
   const filteredGlossary = useMemo(() => {
     const q = glossarySearch.trim().toLowerCase();
-    return GLOSSARY_ENTRIES.filter((entry) => {
-      if (glossaryCategory !== 'All' && entry.category !== glossaryCategory) return false;
-      if (!q) return true;
-      return (
+    if (!q) return GLOSSARY_ENTRIES;
+    return GLOSSARY_ENTRIES.filter(
+      (entry) =>
         entry.term.toLowerCase().includes(q) ||
         (entry.shortLabel?.toLowerCase().includes(q) ?? false) ||
         entry.category.toLowerCase().includes(q) ||
         entry.plainEnglish.toLowerCase().includes(q) ||
-        entry.sundayExample.toLowerCase().includes(q)
-      );
-    });
-  }, [glossarySearch, glossaryCategory]);
+        entry.sundayExample.toLowerCase().includes(q),
+    );
+  }, [glossarySearch]);
 
   const filteredTranslator = useMemo(() => {
     const q = translatorSearch.trim().toLowerCase();
     if (!q) return TRANSLATOR_ENTRIES;
     return TRANSLATOR_ENTRIES.filter((row) =>
-      [row.concept, row.sq5Term, row.x32Term, row.quTerm, row.analogYamahaTerm, row.whyItMatters]
+      [
+        row.concept,
+        row.sq5Term,
+        row.siImpactTerm,
+        row.x32Term,
+        row.quTerm,
+        row.analogYamahaTerm,
+        row.whyItMatters,
+      ]
         .join(' ')
         .toLowerCase()
         .includes(q),
@@ -615,8 +613,8 @@ export function BoothTools({
               </div>
             </div>
 
-            <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]">
-              <div className="relative w-full lg:w-80">
+            <div className="no-print pt-2 border-t border-[var(--border-subtle)]">
+              <div className="relative w-full sm:max-w-sm">
                 <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
@@ -636,26 +634,6 @@ export function BoothTools({
                     <X className="w-4 h-4" />
                   </button>
                 )}
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {GLOSSARY_CATEGORIES.map((cat) => {
-                  const active = glossaryCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setGlossaryCategory(cat)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                        active
-                          ? 'badge-cyan'
-                          : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  );
-                })}
               </div>
             </div>
           </div>
@@ -733,18 +711,17 @@ export function BoothTools({
           ) : (
             <div className="panel-card rounded-xl p-8 text-center space-y-2.5">
               <p className="text-sm text-[var(--text-secondary)]">
-                No glossary terms match your current search or category filter.
+                No glossary terms match your search.
               </p>
               <button
                 type="button"
                 onClick={() => {
                   setGlossarySearch('');
-                  setGlossaryCategory('All');
                   setSelectedGlossaryId(null);
                 }}
                 className="text-xs font-semibold text-[var(--accent-cyan)] hover:underline"
               >
-                Reset glossary filters
+                Clear search
               </button>
             </div>
           )}
@@ -760,11 +737,10 @@ export function BoothTools({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-[var(--text-primary)]">
-                X32 / M32 · Qu · Yamaha · Analog → SQ-5 Translator
+                Soundcraft Si Impact → SQ-5 Translator
               </h2>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                {TRANSLATOR_ENTRIES.length} side-by-side workflow translations to map existing
-                mixing muscle memory straight onto the Allen &amp; Heath SQ-5.
+                {TRANSLATOR_ENTRIES.length} side-by-side Si Impact → SQ-5 translations.
               </p>
             </div>
 
@@ -775,7 +751,7 @@ export function BoothTools({
                   type="text"
                   value={translatorSearch}
                   onChange={(e) => setTranslatorSearch(e.target.value)}
-                  placeholder="Search AES50, DCA, PAFL, Mix Bus..."
+                  placeholder="Search TOTEM, FaderGlow, AR2412, PAFL..."
                   aria-label="Search console translator matrix"
                   className="w-full pl-9 pr-8 py-1.5 rounded-lg text-xs bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)]"
                 />
@@ -792,6 +768,18 @@ export function BoothTools({
               </div>
               <button
                 type="button"
+                aria-expanded={showOtherBoards}
+                onClick={() => setShowOtherBoards((prev) => !prev)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors shrink-0 cursor-pointer ${
+                  showOtherBoards
+                    ? 'badge-cyan'
+                    : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]'
+                }`}
+              >
+                Other boards
+              </button>
+              <button
+                type="button"
                 onClick={() => window.print()}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)] shrink-0"
               >
@@ -803,15 +791,24 @@ export function BoothTools({
 
           {filteredTranslator.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs min-w-[780px]">
+              <table
+                className={`w-full text-left border-collapse text-xs ${
+                  showOtherBoards ? 'min-w-[960px]' : ''
+                }`}
+              >
                 <thead>
                   <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
                     <th className="py-2.5 px-3">Concept</th>
+                    <th className="py-2.5 px-3 text-[var(--text-primary)]">Si Impact</th>
                     <th className="py-2.5 px-3 text-[var(--accent-cyan)]">SQ-5</th>
-                    <th className="py-2.5 px-3">X32 / M32</th>
-                    <th className="py-2.5 px-3">A&amp;H Qu</th>
-                    <th className="py-2.5 px-3">Yamaha / Analog</th>
-                    <th className="py-2.5 px-3">Why It Matters</th>
+                    {showOtherBoards && (
+                      <>
+                        <th className="py-2.5 px-3">X32 / M32</th>
+                        <th className="py-2.5 px-3">Qu</th>
+                        <th className="py-2.5 px-3">Yamaha / Analog</th>
+                        <th className="py-2.5 px-3">Why it matters</th>
+                      </>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -820,21 +817,28 @@ export function BoothTools({
                       <td className="py-3 px-3 font-bold text-[var(--text-primary)] align-top whitespace-nowrap">
                         {row.concept}
                       </td>
+                      <td className="py-3 px-3 font-medium text-[var(--text-primary)] bg-[var(--bg-elevated)]/40 align-top">
+                        {row.siImpactTerm}
+                      </td>
                       <td className="py-3 px-3 font-semibold text-[var(--cyan-text)] bg-[var(--cyan-bg)]/40 align-top">
                         {row.sq5Term}
                       </td>
-                      <td className="py-3 px-3 text-[var(--text-secondary)] align-top">
-                        {row.x32Term}
-                      </td>
-                      <td className="py-3 px-3 text-[var(--text-secondary)] align-top">
-                        {row.quTerm}
-                      </td>
-                      <td className="py-3 px-3 text-[var(--text-secondary)] align-top">
-                        {row.analogYamahaTerm}
-                      </td>
-                      <td className="py-3 px-3 text-[var(--amber-text)] align-top">
-                        {row.whyItMatters}
-                      </td>
+                      {showOtherBoards && (
+                        <>
+                          <td className="py-3 px-3 text-[var(--text-secondary)] align-top">
+                            {row.x32Term}
+                          </td>
+                          <td className="py-3 px-3 text-[var(--text-secondary)] align-top">
+                            {row.quTerm}
+                          </td>
+                          <td className="py-3 px-3 text-[var(--text-secondary)] align-top">
+                            {row.analogYamahaTerm}
+                          </td>
+                          <td className="py-3 px-3 text-[var(--amber-text)] align-top">
+                            {row.whyItMatters}
+                          </td>
+                        </>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -1515,41 +1519,54 @@ export function BoothTools({
             </div>
           </div>
 
-          <div className={`space-y-3 ${printingPocketCard ? 'no-print' : ''}`}>
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-[var(--text-primary)]">Key Quick Ref</h2>
-              <button
-                type="button"
-                onClick={handlePrintFullPocketRef}
-                className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)]"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                Print Full Quick Ref
-              </button>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {SQ5_QUICK_REF.map((section) => (
-                <div
-                  key={section.category}
-                  className="panel-card print-clean rounded-xl p-4 space-y-3"
-                >
-                  <h3 className="text-sm font-bold text-[var(--accent-cyan)] uppercase tracking-wider font-mono">
-                    {section.category}
-                  </h3>
-                  <dl className="space-y-2.5 text-xs">
-                    {section.items.map((item) => (
-                      <div key={item.label} className="console-elevated rounded-lg p-2.5">
-                        <dt className="font-bold text-[var(--text-primary)]">{item.label}</dt>
-                        <dd className="text-[var(--text-secondary)] mt-0.5 leading-relaxed">
-                          {item.detail}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              ))}
-            </div>
+          <div className="no-print">
+            <button
+              type="button"
+              aria-expanded={showFullQuickRef}
+              onClick={() => setShowFullQuickRef((prev) => !prev)}
+              className="text-sm font-medium text-[var(--accent-cyan)] hover:underline cursor-pointer"
+            >
+              {showFullQuickRef ? 'Hide full reference table' : 'Show full reference table'}
+            </button>
           </div>
+
+          {showFullQuickRef && (
+            <div className={`space-y-3 ${printingPocketCard ? 'no-print' : ''}`}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-[var(--text-primary)]">Key Quick Ref</h2>
+                <button
+                  type="button"
+                  onClick={handlePrintFullPocketRef}
+                  className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)]"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Print Full Quick Ref
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {SQ5_QUICK_REF.map((section) => (
+                  <div
+                    key={section.category}
+                    className="panel-card print-clean rounded-xl p-4 space-y-3"
+                  >
+                    <h3 className="text-sm font-bold text-[var(--accent-cyan)] uppercase tracking-wider font-mono">
+                      {section.category}
+                    </h3>
+                    <dl className="space-y-2.5 text-xs">
+                      {section.items.map((item) => (
+                        <div key={item.label} className="console-elevated rounded-lg p-2.5">
+                          <dt className="font-bold text-[var(--text-primary)]">{item.label}</dt>
+                          <dd className="text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                            {item.detail}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
