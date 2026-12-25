@@ -125,6 +125,81 @@ function toShortCue(text: string): string {
   return cue.replace(/[,;:\s]+$/, '');
 }
 
+const LANDING_CUES: Partial<Record<string, readonly string[]>> = {
+  'sq5-zero-welcome': [
+    'Press Sel to share one screen across 48 mics.',
+    'Let motorized faders glide freely on page changes.',
+    'Power: amps last on, amps first off.',
+    'Mute a channel before toggling +48V phantom power.',
+  ],
+  'sq5-zero-channel-strip': [
+    'Red Mute silences the mic. Dark means live.',
+    'Green Sel points the screen and knobs here.',
+    'Amber PAFL sends this mic to headphones only.',
+    'The bold 0 mark is healthy volume home base.',
+  ],
+  'sq5-zero-layers-mixes': [
+    'Layers A–F change which mics sit under your fingers.',
+    'LR feeds the room. Blue Aux feeds stage ears.',
+    '3-second reset: Layer A, LR, Processing, clear PAFL.',
+    'Never leave a blue Aux button lit unattended.',
+  ],
+  'sq5-zero-screen-tone': [
+    'Live on Processing and Meters during Sunday service.',
+    'Set Gain at soundcheck, ride Faders during service.',
+    'Turn HPF on (100–120 Hz) for voices and guitars.',
+    'Cut boxy mud around 250–400 Hz before boosting.',
+  ],
+  'sq5-surface-layers': [
+    'Keep Pastor and speaking mics visible on Layer A.',
+    'Use Sel, Look, Turn before adjusting any knob.',
+    'Copy + Sel copies tone without touching Preamp Gain.',
+  ],
+  'sq5-io-slink': [
+    'SQ-5 patches 1-to-1 with no blocks-of-8 limits.',
+    'Our AR2412 runs 48 kHz dSNAKE with a Monitor port.',
+    'Use shielded STP EtherCON cable under 100 meters.',
+  ],
+  'sq5-iems-personal': [
+    'Blue Aux = Sends on Faders. Return to LR right away.',
+    'AR2412 Monitor port feeds our 8 ME-500 + 3 ME-1 units.',
+    'SQ-MixPad + SQ4You share an 8-app connection cap.',
+  ],
+  'sq5-x32-transition': [
+    'No FaderGlow slots: check the right Mix Select column.',
+    'SQ-5 -20 dB comp hits like Si Impact -38 dBFS.',
+    'DCAs match VCAs; 12 stereo flexi-mixes replace 20 buses.',
+  ],
+  'fund-zero-sound-flow': [
+    'Follow the path: Stage → Stagebox → SQ-5 → Speakers.',
+    'If one link is muted or unplugged, silence follows.',
+    'Amps last on, amps first off protects the room.',
+  ],
+  'fund-zero-cables-inputs': [
+    '3-pin XLR carries mics and DI boxes cleanly.',
+    'Mute first before switching +48V phantom power.',
+    'Always press the silver latch when unplugging XLR.',
+  ],
+  'fund-zero-feel-sound': [
+    'Low end adds boom. High end adds crispness.',
+    'Mud lives in low-mids (250–400 Hz).',
+    'Fix boxy voices by cutting slightly, not turning up.',
+  ],
+  'fund-zero-sermon-media': [
+    'Voice clarity beats loudness on every sermon mic.',
+    'Mute the speaking mic before switching to loud video.',
+    'Keep backup handheld muted until Pastor needs it.',
+  ],
+};
+
+const SAFETY_WARNING_RE = /\+48v|phantom|amps?|power|ground|pop|damage|mute before/i;
+const SHORT_BODY_WORD_LIMIT = 45;
+
+function countWords(text: string): number {
+  const trimmed = text.trim();
+  return trimmed ? trimmed.split(/\s+/).length : 0;
+}
+
 type LessonViewMode = 'landing' | 'full' | 'index';
 
 function findGlossary(id: string): InlineTermDef | null {
@@ -541,6 +616,7 @@ export function CurriculumView({
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [retryMissedIds, setRetryMissedIds] = useState<string[] | null>(null);
   const [checkedObjectives, setCheckedObjectives] = useState<number[]>([]);
+  const [sectionExpanded, setSectionExpanded] = useState<Record<number, boolean>>({});
 
   const speechSupported = useMemo(() => isSpeechSynthesisSupported(), []);
   const [audioManifest, setAudioManifest] = useState<LessonAudioManifest | null>(null);
@@ -580,6 +656,7 @@ export function CurriculumView({
         setSelectedAnswers({});
         setQuizSubmitted(false);
         setRetryMissedIds(null);
+        setSectionExpanded({});
         setActivePopover(null);
         return;
       }
@@ -595,6 +672,7 @@ export function CurriculumView({
       setSelectedAnswers({});
       setQuizSubmitted(false);
       setRetryMissedIds(null);
+      setSectionExpanded({});
       setActivePopover(null);
     }
   }, [initialTrack, initialLessonId, initialLevel, allLessons, sortedSq5, sortedFund]);
@@ -1115,6 +1193,7 @@ export function CurriculumView({
       setContextMenu(null);
       setAudioLoadedDuration(null);
       setCheckedObjectives([]);
+      setSectionExpanded({});
       setViewMode('landing');
     }
   }, [activeLesson?.id, stopSpeech]);
@@ -1156,6 +1235,7 @@ export function CurriculumView({
     setSelectedAnswers({});
     setQuizSubmitted(false);
     setRetryMissedIds(null);
+    setSectionExpanded({});
     setActivePopover(null);
     setContextMenu(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1173,6 +1253,7 @@ export function CurriculumView({
       setSelectedAnswers({});
       setQuizSubmitted(false);
       setRetryMissedIds(null);
+      setSectionExpanded({});
       setActivePopover(null);
       setContextMenu(null);
     }
@@ -1352,7 +1433,10 @@ export function CurriculumView({
       : activeLesson.estimatedMinutes
     : 0;
   const landingPoints = activeLesson
-    ? (activeLesson.summaryCard?.points ?? activeLesson.learningObjectives).slice(0, 4).map(toShortCue)
+    ? (LANDING_CUES[activeLesson.id] ??
+      (activeLesson.summaryCard?.points ?? activeLesson.learningObjectives)
+        .slice(0, 4)
+        .map(toShortCue))
     : [];
   const hasQuiz = activeLesson ? activeLesson.quiz.length > 0 : false;
 
@@ -2112,181 +2196,268 @@ export function CurriculumView({
           )}
 
           <div className="space-y-10">
-            {activeLesson.sections.map((section, sIdx) => (
-              <article key={section.heading} className="space-y-5">
-                <div className="space-y-3">
-                  <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-                    {renderKaraoke(`s${sIdx}-heading`, section.heading)}
-                  </h2>
+            {activeLesson.sections.map((section, sIdx) => {
+              const hasLongBody = countWords(section.body) > SHORT_BODY_WORD_LIMIT;
+              const isSafetyMistake = Boolean(
+                section.commonMistake && SAFETY_WARNING_RE.test(section.commonMistake),
+              );
+              const hasCollapsedExtras = Boolean(
+                (section.specTable && section.specTable.headers.length > 0) ||
+                  section.sq5Tip ||
+                  section.sundayNote ||
+                  (section.commonMistake && !isSafetyMistake),
+              );
+              const needsDisclosure = hasLongBody || hasCollapsedExtras;
+              const isKaraokeInSection = activeWord?.blockId.startsWith(`s${sIdx}-`) ?? false;
+              const isSectionManuallyOpen = Boolean(sectionExpanded[sIdx]);
+              const isExpanded = isSectionManuallyOpen || isKaraokeInSection;
+              const forcedOpenByAudio = isKaraokeInSection && !isSectionManuallyOpen;
+              const closedLabel = hasLongBody
+                ? hasCollapsedExtras
+                  ? 'Read explanation & notes'
+                  : 'Read explanation'
+                : section.specTable && section.specTable.headers.length > 0
+                  ? 'Notes & specs'
+                  : 'Read notes';
+              const openLabel = forcedOpenByAudio
+                ? 'Playing — keep open'
+                : hasLongBody
+                  ? hasCollapsedExtras
+                    ? 'Hide explanation & notes'
+                    : 'Hide explanation'
+                  : section.specTable && section.specTable.headers.length > 0
+                    ? 'Hide notes & specs'
+                    : 'Hide notes';
 
-                  {section.menuPath && section.menuPath.length > 0 && (
-                    <div className="inline-flex flex-wrap items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-mono">
-                      <Monitor className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0 mr-1" />
-                      {section.menuPath.map((segment, segIdx) => (
-                        <span
-                          key={`${section.heading}-${segment}-${segIdx}`}
-                          className="inline-flex items-center gap-1.5"
-                        >
-                          {segIdx > 0 && (
-                            <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                          )}
+              return (
+                <article key={section.heading} className="space-y-4">
+                  <div className="space-y-3">
+                    <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+                      {renderKaraoke(`s${sIdx}-heading`, section.heading)}
+                    </h2>
+
+                    {section.menuPath && section.menuPath.length > 0 && (
+                      <div className="inline-flex flex-wrap items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-mono">
+                        <Monitor className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0 mr-1" />
+                        {section.menuPath.map((segment, segIdx) => (
                           <span
-                            className={
-                              segIdx === section.menuPath!.length - 1
-                                ? 'px-2 py-0.5 rounded badge-cyan font-semibold'
-                                : 'text-[var(--text-primary)] font-medium'
-                            }
+                            key={`${section.heading}-${segment}-${segIdx}`}
+                            className="inline-flex items-center gap-1.5"
                           >
-                            {segment}
-                          </span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <p className="text-[15px] text-[var(--text-secondary)] leading-7 whitespace-pre-line">
-                  {renderKaraoke(`s${sIdx}-body`, section.body, true)}
-                </p>
-
-                {section.steps && section.steps.length > 0 && (
-                  <ol className="space-y-3">
-                    {section.steps.map((step, stepIdx) => (
-                      <li
-                        key={step.title}
-                        className="panel-card rounded-xl p-4 flex items-start gap-3.5"
-                      >
-                        <span className="w-7 h-7 rounded-lg badge-cyan font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                          {stepIdx + 1}
-                        </span>
-                        <div className="space-y-1 min-w-0">
-                          <div className="text-sm font-semibold text-[var(--text-primary)]">
-                            {renderKaraoke(`s${sIdx}-step-${stepIdx}-title`, step.title)}
-                          </div>
-                          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                            {renderKaraoke(
-                              `s${sIdx}-step-${stepIdx}-detail`,
-                              step.detail,
-                              true,
+                            {segIdx > 0 && (
+                              <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
                             )}
-                          </p>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-
-                {section.specTable && section.specTable.headers.length > 0 && (
-                  <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-                    <table className="w-full text-left border-collapse text-sm">
-                      <thead>
-                        <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-subtle)]">
-                          {section.specTable.headers.map((header) => (
-                            <th
-                              key={header}
-                              className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)] whitespace-nowrap"
+                            <span
+                              className={
+                                segIdx === section.menuPath!.length - 1
+                                  ? 'px-2 py-0.5 rounded badge-cyan font-semibold'
+                                  : 'text-[var(--text-primary)] font-medium'
+                              }
                             >
-                              {header}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--border-subtle)]">
-                        {section.specTable.rows.map((row, rIdx) => (
-                          <tr
-                            key={`${section.heading}-row-${rIdx}`}
-                            className="hover:bg-[var(--bg-elevated)]/40 transition-colors"
-                          >
-                            {row.map((cell, cIdx) => (
-                              <td
-                                key={`${section.heading}-cell-${rIdx}-${cIdx}`}
-                                className={`px-4 py-3 text-xs sm:text-sm leading-relaxed align-top ${
-                                  cIdx === 0
-                                    ? 'font-semibold text-[var(--text-primary)]'
-                                    : 'text-[var(--text-secondary)]'
-                                }`}
-                              >
-                                {cell}
-                              </td>
-                            ))}
-                          </tr>
+                              {segment}
+                            </span>
+                          </span>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {section.bulletPoints && section.bulletPoints.length > 0 && (
-                  <ul className="space-y-2.5 pl-1">
-                    {section.bulletPoints.map((pt, bIdx) => (
-                      <li
-                        key={pt}
-                        className="flex items-start gap-3 text-[15px] text-[var(--text-secondary)] leading-7"
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] mt-3 shrink-0" />
-                        <span>{renderKaraoke(`s${sIdx}-bp-${bIdx}`, pt, true)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                {section.inlineVisual && (
-                  <div className="pt-1">
-                    <InlineSectionVisual kind={section.inlineVisual} />
-                  </div>
-                )}
-
-                {section.audioDemo && (
-                  <div className="no-print pt-1">
-                    <InlineAudioClip demoId={section.audioDemo} />
-                  </div>
-                )}
-
-                <div className="space-y-3">
-                  {section.sq5Tip && (
-                    <div className="rounded-r-lg border-l-2 border-l-[var(--accent-cyan)] bg-[var(--accent-cyan)]/[0.04] px-4 py-3 flex items-start gap-2.5">
-                      <Sparkles className="w-4 h-4 text-[var(--accent-cyan)] shrink-0 mt-0.5" />
-                      <div className="text-sm leading-relaxed space-y-0.5">
-                        <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-cyan)]">
-                          SQ-5 Console Tip
-                        </div>
-                        <p className="text-[var(--text-primary)]">
-                          {renderKaraoke(`s${sIdx}-sq5Tip`, section.sq5Tip)}
-                        </p>
                       </div>
+                    )}
+                  </div>
+
+                  {section.audioDemo && (
+                    <div className="no-print pt-1">
+                      <InlineAudioClip demoId={section.audioDemo} />
                     </div>
                   )}
 
-                  {section.sundayNote && (
-                    <div className="rounded-r-lg border-l-2 border-l-[var(--accent-emerald)] bg-[var(--accent-emerald)]/[0.04] px-4 py-3 flex items-start gap-2.5">
-                      <Lightbulb className="w-4 h-4 text-[var(--accent-emerald)] shrink-0 mt-0.5" />
-                      <div className="text-sm leading-relaxed space-y-0.5">
-                        <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-emerald)]">
-                          Sunday Practice Note
-                        </div>
-                        <p className="text-[var(--text-primary)]">
-                          {renderKaraoke(`s${sIdx}-sundayNote`, section.sundayNote)}
-                        </p>
-                      </div>
+                  {section.inlineVisual && (
+                    <div className="pt-1">
+                      <InlineSectionVisual kind={section.inlineVisual} />
                     </div>
                   )}
 
-                  {section.commonMistake && (
-                    <div className="rounded-r-lg border-l-2 border-l-[var(--accent-amber)] bg-[var(--accent-amber)]/[0.04] px-4 py-3 flex items-start gap-2.5">
+                  {section.steps && section.steps.length > 0 && (
+                    <ol className="space-y-2.5">
+                      {section.steps.map((step, stepIdx) => (
+                        <li
+                          key={step.title}
+                          className="panel-card rounded-xl p-3.5 sm:p-4 flex items-start gap-3.5"
+                        >
+                          <span className="w-7 h-7 rounded-lg badge-cyan font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                            {stepIdx + 1}
+                          </span>
+                          <div className="space-y-1 min-w-0">
+                            <div className="text-sm font-semibold text-[var(--text-primary)]">
+                              {renderKaraoke(`s${sIdx}-step-${stepIdx}-title`, step.title)}
+                            </div>
+                            <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                              {renderKaraoke(
+                                `s${sIdx}-step-${stepIdx}-detail`,
+                                step.detail,
+                                true,
+                              )}
+                            </p>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+
+                  {section.bulletPoints && section.bulletPoints.length > 0 && (
+                    <ul className="space-y-2 pl-1">
+                      {section.bulletPoints.map((pt, bIdx) => (
+                        <li
+                          key={pt}
+                          className="flex items-start gap-3 text-[15px] text-[var(--text-secondary)] leading-7"
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] mt-3 shrink-0" />
+                          <span>{renderKaraoke(`s${sIdx}-bp-${bIdx}`, pt, true)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {!hasLongBody && (
+                    <p className="text-[15px] text-[var(--text-secondary)] leading-7 whitespace-pre-line">
+                      {renderKaraoke(`s${sIdx}-body`, section.body, true)}
+                    </p>
+                  )}
+
+                  {section.commonMistake && isSafetyMistake && (
+                    <div className="rounded-r-lg border-l-2 border-l-[var(--accent-amber)] bg-[var(--accent-amber)]/[0.05] px-3.5 py-2 flex items-start gap-2 text-sm text-[var(--text-primary)] leading-snug">
                       <AlertCircle className="w-4 h-4 text-[var(--accent-amber)] shrink-0 mt-0.5" />
-                      <div className="text-sm leading-relaxed space-y-0.5">
-                        <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-amber)]">
-                          Common Mistake to Avoid
-                        </div>
-                        <p className="text-[var(--text-primary)]">
-                          {renderKaraoke(`s${sIdx}-commonMistake`, section.commonMistake)}
-                        </p>
+                      <p className="min-w-0">
+                        <span className="font-semibold text-[var(--accent-amber)] mr-1.5">
+                          Safety:
+                        </span>
+                        {renderKaraoke(`s${sIdx}-commonMistake`, section.commonMistake)}
+                      </p>
+                    </div>
+                  )}
+
+                  {needsDisclosure && (
+                    <div className="space-y-3">
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={`lesson-section-notes-${sIdx}`}
+                        onClick={() =>
+                          setSectionExpanded((prev) => ({
+                            ...prev,
+                            [sIdx]: forcedOpenByAudio ? true : !prev[sIdx],
+                          }))
+                        }
+                        className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--bg-elevated)]/70 border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/50 transition-colors"
+                      >
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                            isExpanded ? 'rotate-180' : ''
+                          }`}
+                        />
+                        <span>{isExpanded ? openLabel : closedLabel}</span>
+                      </button>
+
+                      <div
+                        id={`lesson-section-notes-${sIdx}`}
+                        className={isExpanded ? 'block space-y-4' : 'hidden print:block space-y-4'}
+                      >
+                        {hasLongBody && (
+                          <p className="text-[15px] text-[var(--text-secondary)] leading-7 whitespace-pre-line">
+                            {renderKaraoke(`s${sIdx}-body`, section.body, true)}
+                          </p>
+                        )}
+
+                        {section.specTable && section.specTable.headers.length > 0 && (
+                          <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                            <table className="w-full text-left border-collapse text-sm">
+                              <thead>
+                                <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-subtle)]">
+                                  {section.specTable.headers.map((header) => (
+                                    <th
+                                      key={header}
+                                      className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)] whitespace-nowrap"
+                                    >
+                                      {header}
+                                    </th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-[var(--border-subtle)]">
+                                {section.specTable.rows.map((row, rIdx) => (
+                                  <tr
+                                    key={`${section.heading}-row-${rIdx}`}
+                                    className="hover:bg-[var(--bg-elevated)]/40 transition-colors"
+                                  >
+                                    {row.map((cell, cIdx) => (
+                                      <td
+                                        key={`${section.heading}-cell-${rIdx}-${cIdx}`}
+                                        className={`px-4 py-3 text-xs sm:text-sm leading-relaxed align-top ${
+                                          cIdx === 0
+                                            ? 'font-semibold text-[var(--text-primary)]'
+                                            : 'text-[var(--text-secondary)]'
+                                        }`}
+                                      >
+                                        {cell}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+
+                        {(section.sq5Tip ||
+                          section.sundayNote ||
+                          (section.commonMistake && !isSafetyMistake)) && (
+                          <div className="space-y-3">
+                            {section.sq5Tip && (
+                              <div className="rounded-r-lg border-l-2 border-l-[var(--accent-cyan)] bg-[var(--accent-cyan)]/[0.04] px-4 py-3 flex items-start gap-2.5">
+                                <Sparkles className="w-4 h-4 text-[var(--accent-cyan)] shrink-0 mt-0.5" />
+                                <div className="text-sm leading-relaxed space-y-0.5">
+                                  <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-cyan)]">
+                                    SQ-5 Console Tip
+                                  </div>
+                                  <p className="text-[var(--text-primary)]">
+                                    {renderKaraoke(`s${sIdx}-sq5Tip`, section.sq5Tip)}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+
+                            {section.sundayNote && (
+                              <div className="rounded-r-lg border-l-2 border-l-[var(--accent-emerald)] bg-[var(--accent-emerald)]/[0.04] px-4 py-3 flex items-start gap-2.5">
+                                <Lightbulb className="w-4 h-4 text-[var(--accent-emerald)] shrink-0 mt-0.5" />
+                                <div className="text-sm leading-relaxed space-y-0.5">
+                                  <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-emerald)]">
+                                    Sunday Practice Note
+                                  </div>
+                                  <p className="text-[var(--text-primary)]">
+                                    {renderKaraoke(`s${sIdx}-sundayNote`, section.sundayNote)}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+
+                            {section.commonMistake && !isSafetyMistake && (
+                              <div className="rounded-r-lg border-l-2 border-l-[var(--accent-amber)] bg-[var(--accent-amber)]/[0.04] px-4 py-3 flex items-start gap-2.5">
+                                <AlertCircle className="w-4 h-4 text-[var(--accent-amber)] shrink-0 mt-0.5" />
+                                <div className="text-sm leading-relaxed space-y-0.5">
+                                  <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-amber)]">
+                                    Common Mistake to Avoid
+                                  </div>
+                                  <p className="text-[var(--text-primary)]">
+                                    {renderKaraoke(`s${sIdx}-commonMistake`, section.commonMistake)}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
 
           {activeLesson.diagram && (

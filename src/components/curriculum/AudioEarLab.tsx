@@ -9,7 +9,6 @@ import {
   Sliders,
   Square,
   Volume2,
-  Wrench,
   XCircle,
 } from 'lucide-react';
 import type { SQ5HpfSlopeDb } from '../../types/domain';
@@ -1170,26 +1169,30 @@ export function AudioEarLab() {
   };
 
   return (
-    <div className="panel-card rounded-xl p-4 sm:p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="text-xs font-mono uppercase tracking-wider text-[var(--cyan-text)] inline-flex items-center gap-1.5">
-            <Headphones className="w-3.5 h-3.5" aria-hidden="true" />
-            Real Web Audio Lab • Headphones recommended
-          </div>
-          <h4 className="text-sm font-bold text-[var(--text-primary)]">
-            Interactive Ear-Training &amp; Live EQ / Compressor Audition
-          </h4>
-        </div>
+    <div className="panel-card rounded-xl p-4 sm:p-5 space-y-3">
+      <div className="space-y-0.5">
+        <h4 className="text-base font-bold text-[var(--text-primary)] inline-flex items-center gap-2 leading-tight">
+          <Headphones className="w-4 h-4 text-[var(--cyan-text)] shrink-0" aria-hidden="true" />
+          Ear Training Lab
+        </h4>
+        <p className="text-sm text-[var(--text-secondary)]">
+          Listen with headphones to hear common mix problems and test fixes live.
+        </p>
+      </div>
 
-        <div className="inline-flex flex-wrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 no-print gap-0.5" role="tablist" aria-label="Audio Lab mode">
+      <div className="console-elevated rounded-lg p-2 flex flex-wrap items-center justify-between gap-2 no-print">
+        <div
+          className="inline-flex flex-wrap rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5 gap-0.5"
+          role="tablist"
+          aria-label="Audio Lab mode"
+        >
           {(
             [
-              { id: 'audition', label: 'Live Audition' },
-              { id: 'quiz', label: 'Frequency Quiz' },
-              { id: 'symptom', label: 'Symptom Matcher' },
-              { id: 'fix', label: 'Fix It With Your Ears' },
-              { id: 'compare', label: 'Compare A/B' },
+              { id: 'audition', label: 'Audition' },
+              { id: 'quiz', label: 'Quiz' },
+              { id: 'symptom', label: 'Symptoms' },
+              { id: 'fix', label: 'Fix It' },
+              { id: 'compare', label: 'A/B Clips' },
             ] as const
           ).map((tab) => (
             <button
@@ -1198,7 +1201,7 @@ export function AudioEarLab() {
               role="tab"
               aria-selected={mode === tab.id}
               onClick={() => switchMode(tab.id)}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+              className={`px-2.5 py-1.5 rounded text-xs font-semibold transition-colors whitespace-nowrap ${
                 mode === tab.id
                   ? 'bg-sky-700 text-white shadow-sm'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1208,160 +1211,155 @@ export function AudioEarLab() {
             </button>
           ))}
         </div>
+
+        {mode !== 'compare' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleTransportToggle}
+              aria-pressed={isPlaying}
+              aria-label={isPlaying ? 'Stop Audio' : 'Play Audio'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold border transition-colors whitespace-nowrap ${
+                isPlaying
+                  ? 'bg-red-700 border-red-700 text-white hover:bg-red-600'
+                  : 'bg-emerald-700 border-emerald-700 text-white hover:bg-emerald-600'
+              }`}
+            >
+              {isPlaying ? <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" /> : <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />}
+              <span>{isPlaying ? 'Stop' : 'Play'}</span>
+            </button>
+
+            {mode === 'audition' && (
+              <button
+                type="button"
+                onClick={() => setBypassed((prev) => !prev)}
+                aria-pressed={bypassed}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold border transition-colors whitespace-nowrap ${
+                  bypassed
+                    ? 'bg-[var(--accent-amber)] border-[var(--accent-amber)] text-slate-950'
+                    : 'bg-[var(--bg-surface)] border-[var(--accent-cyan)] text-[var(--cyan-text)]'
+                }`}
+              >
+                <Sliders className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{bypassed ? 'Bypassed (Raw)' : 'A/B Bypass'}</span>
+              </button>
+            )}
+
+            {mode === 'quiz' && (
+              <button
+                type="button"
+                onClick={handleToggleQuizFlat}
+                aria-pressed={hearingFlat}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold border transition-colors whitespace-nowrap ${
+                  hearingFlat
+                    ? 'bg-[var(--accent-amber)] border-[var(--accent-amber)] text-slate-950'
+                    : 'bg-[var(--bg-surface)] border-[var(--accent-cyan)] text-[var(--cyan-text)]'
+                }`}
+              >
+                <span>{hearingFlat ? 'Flat Ref' : 'Problem'}</span>
+              </button>
+            )}
+
+            {mode === 'symptom' && (
+              <button
+                type="button"
+                onClick={() => setSymptomFixed((prev) => !prev)}
+                aria-pressed={symptomFixed}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold border transition-colors whitespace-nowrap ${
+                  symptomFixed
+                    ? 'bg-emerald-700 border-emerald-700 text-white'
+                    : 'bg-[var(--accent-amber)] border-[var(--accent-amber)] text-slate-950'
+                }`}
+              >
+                <span>{symptomFixed ? 'Fixed' : 'Flawed'}</span>
+              </button>
+            )}
+
+            {mode === 'fix' && (
+              <button
+                type="button"
+                onClick={() => setFixHearingProblem((prev) => !prev)}
+                aria-pressed={fixHearingProblem}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-bold border transition-colors whitespace-nowrap ${
+                  fixHearingProblem
+                    ? 'bg-[var(--accent-amber)] border-[var(--accent-amber)] text-slate-950'
+                    : 'bg-[var(--bg-surface)] border-[var(--accent-cyan)] text-[var(--cyan-text)]'
+                }`}
+              >
+                <Sliders className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{fixHearingProblem ? 'Original' : 'My Fix'}</span>
+              </button>
+            )}
+
+            <label className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+              <Volume2 className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={volume}
+                aria-label="Safe output volume"
+                onChange={(e) => setVolume(Number(e.target.value))}
+                className="w-20 accent-cyan-600"
+              />
+              <span className="font-mono text-[11px] w-8 text-right text-[var(--text-primary)]">{Math.round(volume * 100)}%</span>
+            </label>
+          </div>
+        )}
       </div>
-
-      {mode !== 'compare' && (
-      <div className="console-elevated rounded-lg p-3 flex flex-wrap items-center gap-3 justify-between no-print">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleTransportToggle}
-            aria-pressed={isPlaying}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold border transition-colors ${
-              isPlaying
-                ? 'bg-red-700 border-red-700 text-white hover:bg-red-600'
-                : 'bg-emerald-700 border-emerald-700 text-white hover:bg-emerald-600'
-            }`}
-          >
-            {isPlaying ? <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" /> : <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />}
-            <span>{isPlaying ? 'Stop Audio' : 'Play Audio'}</span>
-          </button>
-
-          {mode === 'audition' && (
-            <button
-              type="button"
-              onClick={() => setBypassed((prev) => !prev)}
-              aria-pressed={bypassed}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
-                bypassed
-                  ? 'bg-[var(--accent-amber)] border-[var(--accent-amber)] text-slate-950'
-                  : 'bg-[var(--bg-surface)] border-[var(--accent-cyan)] text-[var(--cyan-text)]'
-              }`}
-            >
-              <Sliders className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{bypassed ? 'A/B: BYPASSED (Raw)' : 'A/B: PROCESSED (Wet)'}</span>
-            </button>
-          )}
-
-          {mode === 'quiz' && (
-            <button
-              type="button"
-              onClick={handleToggleQuizFlat}
-              aria-pressed={hearingFlat}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
-                hearingFlat
-                  ? 'bg-[var(--accent-amber)] border-[var(--accent-amber)] text-slate-950'
-                  : 'bg-[var(--bg-surface)] border-[var(--accent-cyan)] text-[var(--cyan-text)]'
-              }`}
-            >
-              <span>{hearingFlat ? 'Hearing: Flat Reference' : 'Hearing: Problem Frequency'}</span>
-            </button>
-          )}
-
-          {mode === 'symptom' && (
-            <button
-              type="button"
-              onClick={() => setSymptomFixed((prev) => !prev)}
-              aria-pressed={symptomFixed}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
-                symptomFixed
-                  ? 'bg-emerald-700 border-emerald-700 text-white'
-                  : 'bg-[var(--accent-amber)] border-[var(--accent-amber)] text-slate-950'
-              }`}
-            >
-              <span>{symptomFixed ? 'Hearing: Fixed' : 'Hearing: Flawed'}</span>
-            </button>
-          )}
-
-          {mode === 'fix' && (
-            <button
-              type="button"
-              onClick={() => setFixHearingProblem((prev) => !prev)}
-              aria-pressed={fixHearingProblem}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
-                fixHearingProblem
-                  ? 'bg-[var(--accent-amber)] border-[var(--accent-amber)] text-slate-950'
-                  : 'bg-[var(--bg-surface)] border-[var(--accent-cyan)] text-[var(--cyan-text)]'
-              }`}
-            >
-              <Sliders className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{fixHearingProblem ? 'Comparing: Original Problem' : 'Comparing: My Fix'}</span>
-            </button>
-          )}
-        </div>
-
-        <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] min-w-[170px]">
-          <Volume2 className="w-4 h-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-          <span className="font-semibold shrink-0">Vol</span>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={volume}
-            aria-label="Safe output volume"
-            onChange={(e) => setVolume(Number(e.target.value))}
-            className="w-24 sm:w-28 accent-cyan-600"
-          />
-          <span className="font-mono text-[11px] w-9 text-right text-[var(--text-primary)]">{Math.round(volume * 100)}%</span>
-        </label>
-      </div>
-      )}
 
       {mode === 'audition' && (
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">1. Choose Sound Source</div>
-            <div className="flex flex-wrap gap-1.5">
-              {SOURCE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => handleSelectSource(opt)}
-                  aria-pressed={source === opt.id}
-                  className={`px-2.5 py-1.5 rounded-md text-xs font-semibold border transition-colors ${
-                    source === opt.id
-                      ? 'bg-[var(--cyan-bg)] border-[var(--accent-cyan)] text-[var(--cyan-text)]'
-                      : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-[var(--text-muted)]">{selectedSourceInfo.shortDesc}</p>
-          </div>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+              <span className="shrink-0">Source</span>
+              <select
+                value={source}
+                aria-label="Sound source"
+                onChange={(e) => {
+                  const next = SOURCE_OPTIONS.find((opt) => opt.id === e.target.value);
+                  if (next) handleSelectSource(next);
+                }}
+                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
+              >
+                {SOURCE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-          <div className="space-y-2">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">2. Quick Starting Presets</div>
-            <div className="flex flex-wrap gap-1.5">
-              {AUDITION_PRESETS.map((preset) => (
-                <button
-                  key={preset.name}
-                  type="button"
-                  onClick={() => applyPreset(preset)}
-                  className={`px-2.5 py-1.5 rounded-md text-xs font-semibold border transition-colors ${
-                    activePreset === preset.name
-                      ? 'bg-[var(--emerald-bg)] border-[var(--accent-emerald)] text-[var(--emerald-text)]'
-                      : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {preset.name}
-                </button>
-              ))}
-            </div>
-            {presetInfo && (
-              <div className="text-xs text-[var(--text-secondary)] px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
-                <span className="font-semibold text-[var(--text-primary)]">{presetInfo.name}: </span>
-                {presetInfo.note}
-              </div>
-            )}
+            <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+              <span className="shrink-0">Preset</span>
+              <select
+                value={activePreset}
+                aria-label="Starting preset"
+                onChange={(e) => {
+                  const preset = AUDITION_PRESETS.find((p) => p.name === e.target.value);
+                  if (preset) applyPreset(preset);
+                }}
+                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
+              >
+                {activePreset === 'Custom' && (
+                  <option value="Custom" disabled>
+                    Custom
+                  </option>
+                )}
+                {AUDITION_PRESETS.map((preset) => (
+                  <option key={preset.name} value={preset.name}>
+                    {preset.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <div className="console-elevated rounded-lg p-3.5 space-y-3">
+            <div className="console-elevated rounded-lg p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-bold text-[var(--text-primary)]">High-Pass Filter (HPF)</div>
+                <div className="text-xs font-bold text-[var(--text-primary)]">HPF</div>
                 <button
                   type="button"
                   onClick={() => {
@@ -1418,9 +1416,9 @@ export function AudioEarLab() {
               </div>
             </div>
 
-            <div className="console-elevated rounded-lg p-3.5 space-y-3">
+            <div className="console-elevated rounded-lg p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-bold text-[var(--text-primary)]">Compressor &amp; Live GR Meter</div>
+                <div className="text-xs font-bold text-[var(--text-primary)]">Compressor</div>
                 <button
                   type="button"
                   onClick={() => {
@@ -1438,9 +1436,9 @@ export function AudioEarLab() {
                 </button>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="flex justify-between text-[11px]">
-                  <span className="font-semibold text-[var(--text-secondary)]">Threshold (SQ: 0 = −18 dBFS)</span>
+                  <span className="font-semibold text-[var(--text-secondary)]">Threshold</span>
                   <span className="font-mono text-[var(--amber-text)] font-bold">
                     {compThresholdDbfs} dBFS (SQ {formatSq5Threshold(compThresholdDbfs)})
                   </span>
@@ -1459,14 +1457,9 @@ export function AudioEarLab() {
                   }}
                   className="w-full accent-amber-600"
                 />
-                <div className="flex flex-wrap justify-between gap-1 text-[10px] font-mono text-[var(--text-muted)]">
-                  <span>−46 dBFS (SQ −28 dB)</span>
-                  <span>Real SQ-5 min: −46 dB SQ (−64 dBFS)</span>
-                  <span>0 dBFS (SQ +18 dB)</span>
-                </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="flex justify-between text-[11px]">
                   <span className="font-semibold text-[var(--text-secondary)]">Ratio</span>
                   <span className="font-mono text-[var(--cyan-text)] font-bold">{compRatio.toFixed(1)} : 1</span>
@@ -1489,10 +1482,10 @@ export function AudioEarLab() {
 
               <div className="space-y-1">
                 <div className="flex justify-between text-[11px] font-mono">
-                  <span className="text-[var(--text-muted)]">Live Gain Reduction</span>
+                  <span className="text-[var(--text-muted)]">GR</span>
                   <span className="font-bold text-[var(--amber-text)]">−{grDb.toFixed(1)} dB</span>
                 </div>
-                <div className="h-3 w-full rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden" aria-hidden="true">
+                <div className="h-2.5 w-full rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] overflow-hidden" aria-hidden="true">
                   <div
                     className="h-full ml-auto bg-[var(--accent-amber)] transition-[width] duration-75"
                     style={{ width: `${grPct}%` }}
@@ -1515,7 +1508,7 @@ export function AudioEarLab() {
               },
               { label: 'HF (8 kHz)', value: hf, setter: setHf, accent: 'accent-violet-600', badge: 'badge-violet' },
             ].map((band) => (
-              <div key={band.label} className="console-elevated rounded-lg p-3 space-y-2">
+              <div key={band.label} className="console-elevated rounded-lg p-3 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-[var(--text-primary)]">{band.label}</span>
                   <span className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${band.badge}`}>
@@ -1542,10 +1535,10 @@ export function AudioEarLab() {
       )}
 
       {mode === 'quiz' && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Carrier:</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Carrier</span>
               <button
                 type="button"
                 onClick={() => handleCarrierChange('pink-noise')}
@@ -1573,21 +1566,17 @@ export function AudioEarLab() {
             </div>
 
             <div className="flex items-center gap-2 text-xs font-mono">
-              <span className="badge-emerald px-2.5 py-1 rounded font-bold inline-flex items-center gap-1">
+              <span className="badge-emerald px-2 py-0.5 rounded font-bold inline-flex items-center gap-1">
                 <Award className="w-3.5 h-3.5" aria-hidden="true" />
-                Score: {score} / {attempts}
+                {score} / {attempts}
               </span>
-              <span className="badge-amber px-2.5 py-1 rounded font-bold">
-                Streak: {streak}
+              <span className="badge-amber px-2 py-0.5 rounded font-bold">
+                Streak {streak}
               </span>
             </div>
           </div>
 
-          <div className="console-elevated rounded-lg p-4 space-y-3">
-            <p className="text-xs sm:text-sm text-[var(--text-primary)] font-semibold">
-              Press <span className="text-[var(--emerald-text)]">Play Audio</span>, flip between Flat Reference and Problem Frequency if helpful, then identify the offending frequency:
-            </p>
-
+          <div className="console-elevated rounded-lg p-3 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
               {EAR_PROBLEMS.map((problem) => {
                 const chosen = guessId === problem.id;
@@ -1618,7 +1607,7 @@ export function AudioEarLab() {
             </div>
 
             {guessId !== null && (
-              <div className={`${isCorrect ? 'callout-emerald' : 'callout-rose'} rounded-lg p-3.5 space-y-2 text-xs`}>
+              <div className={`${isCorrect ? 'callout-emerald' : 'callout-rose'} rounded-lg p-3 space-y-1.5 text-xs`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-bold text-sm">
                     {isCorrect ? (
@@ -1643,7 +1632,7 @@ export function AudioEarLab() {
                 </div>
                 <p className="leading-relaxed text-[var(--text-primary)]">{currentProblem.description}</p>
                 <p className="leading-relaxed text-[var(--text-secondary)]">
-                  <span className="font-bold text-[var(--text-primary)]">SQ-5 Sunday Fix: </span>
+                  <span className="font-bold text-[var(--text-primary)]">SQ-5 Fix: </span>
                   {currentProblem.sundayFix}
                 </p>
               </div>
@@ -1653,30 +1642,25 @@ export function AudioEarLab() {
       )}
 
       {mode === 'symptom' && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--cyan-text)]">
-                What&apos;s Wrong With This Sound? • Problem {symptomIdx + 1} of {SYMPTOM_PROBLEMS.length}
-              </div>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Press <span className="font-semibold text-[var(--emerald-text)]">Play Audio</span>, toggle <span className="font-semibold text-[var(--text-primary)]">Hearing: Flawed / Fixed</span> to compare, then match the symptom.
-              </p>
-            </div>
+            <span className="text-xs font-mono text-[var(--text-muted)]">
+              Problem {symptomIdx + 1} of {SYMPTOM_PROBLEMS.length}
+            </span>
 
             <div className="flex items-center gap-2 text-xs font-mono">
-              <span className="badge-emerald px-2.5 py-1 rounded font-bold inline-flex items-center gap-1">
+              <span className="badge-emerald px-2 py-0.5 rounded font-bold inline-flex items-center gap-1">
                 <Award className="w-3.5 h-3.5" aria-hidden="true" />
-                Score: {symptomScore} / {symptomAttempts}
+                {symptomScore} / {symptomAttempts}
               </span>
-              <span className="badge-amber px-2.5 py-1 rounded font-bold">
-                Streak: {symptomStreak}
+              <span className="badge-amber px-2 py-0.5 rounded font-bold">
+                Streak {symptomStreak}
               </span>
             </div>
           </div>
 
-          <div className="console-elevated rounded-lg p-4 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div className="console-elevated rounded-lg p-3 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {SYMPTOM_PROBLEMS.map((problem) => {
                 const chosen = symptomGuessId === problem.id;
                 const answer = symptomGuessId !== null && problem.id === currentSymptom.id;
@@ -1697,7 +1681,7 @@ export function AudioEarLab() {
                     type="button"
                     disabled={symptomGuessId !== null}
                     onClick={() => handleSymptomGuess(problem.id)}
-                    className={`p-3 rounded-lg border text-left transition-colors space-y-1 ${styleClass}`}
+                    className={`p-3 rounded-lg border text-left transition-colors space-y-0.5 ${styleClass}`}
                   >
                     <div className="text-xs font-bold">{problem.label}</div>
                     <div className="text-[11px] opacity-85">{problem.hint}</div>
@@ -1707,7 +1691,7 @@ export function AudioEarLab() {
             </div>
 
             {symptomGuessId !== null && (
-              <div className={`${isSymptomCorrect ? 'callout-emerald' : 'callout-rose'} rounded-lg p-3.5 space-y-2 text-xs`}>
+              <div className={`${isSymptomCorrect ? 'callout-emerald' : 'callout-rose'} rounded-lg p-3 space-y-1.5 text-xs`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-bold text-sm">
                     {isSymptomCorrect ? (
@@ -1742,42 +1726,32 @@ export function AudioEarLab() {
       )}
 
       {mode === 'fix' && (
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--cyan-text)] inline-flex items-center gap-1.5">
-              <Wrench className="w-3.5 h-3.5" aria-hidden="true" />
-              Interactive EQ &amp; HPF Repair
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {FIX_CHALLENGES.map((challenge, idx) => (
-                <button
-                  key={challenge.id}
-                  type="button"
-                  onClick={() => handleSelectFixChallenge(idx)}
-                  aria-pressed={fixIdx === idx}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors ${
-                    fixIdx === idx
-                      ? 'bg-[var(--cyan-bg)] border-[var(--accent-cyan)] text-[var(--cyan-text)]'
-                      : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {idx + 1}. {challenge.title}
-                </button>
-              ))}
-            </div>
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-1.5">
+            {FIX_CHALLENGES.map((challenge, idx) => (
+              <button
+                key={challenge.id}
+                type="button"
+                onClick={() => handleSelectFixChallenge(idx)}
+                aria-pressed={fixIdx === idx}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold border transition-colors ${
+                  fixIdx === idx
+                    ? 'bg-[var(--cyan-bg)] border-[var(--accent-cyan)] text-[var(--cyan-text)]'
+                    : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {idx + 1}. {challenge.title}
+              </button>
+            ))}
           </div>
 
-          <div className="console-elevated rounded-lg p-4 space-y-4">
-            <div className="space-y-1">
-              <h5 className="text-sm font-bold text-[var(--text-primary)]">{currentFix.title}</h5>
-              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{currentFix.brief}</p>
-              <p className="text-[11px] font-mono text-[var(--amber-text)]">Goal: {currentFix.goalSummary}</p>
-            </div>
+          <div className="console-elevated rounded-lg p-3 space-y-3">
+            <p className="text-xs font-mono text-[var(--amber-text)]">Goal: {currentFix.goalSummary}</p>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2.5">
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[var(--text-primary)]">High-Pass Filter</span>
+                  <span className="text-xs font-bold text-[var(--text-primary)]">HPF</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1815,7 +1789,7 @@ export function AudioEarLab() {
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2.5">
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-bold text-[var(--text-primary)]">LM ({currentFix.lmFreqHz} Hz)</span>
                   <span className="badge-emerald px-1.5 py-0.5 rounded font-mono text-[10px] font-bold">
@@ -1841,7 +1815,7 @@ export function AudioEarLab() {
                 </div>
               </div>
 
-              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2.5">
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-bold text-[var(--text-primary)]">HM ({formatHz(currentFix.hmFreqHz)} Notch)</span>
                   <span className="badge-amber px-1.5 py-0.5 rounded font-mono text-[10px] font-bold">
@@ -1888,7 +1862,7 @@ export function AudioEarLab() {
             </div>
 
             {fixChecked !== null && (
-              <div className={`${fixAllPassed ? 'callout-emerald' : 'callout-rose'} rounded-lg p-3.5 space-y-2.5 text-xs`}>
+              <div className={`${fixAllPassed ? 'callout-emerald' : 'callout-rose'} rounded-lg p-3 space-y-2 text-xs`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-bold text-sm">
                     {fixAllPassed ? (
@@ -1943,31 +1917,61 @@ export function AudioEarLab() {
       )}
 
       {mode === 'compare' && (
-        <div className="space-y-3.5">
-          <div className="console-elevated rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="space-y-0.5">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--cyan-text)] inline-flex items-center gap-1.5">
-                <Headphones className="w-3.5 h-3.5" aria-hidden="true" />
-                10 Instant A/B Listening Comparisons
-              </div>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Hit Play on any card and flip smoothly between <span className="font-semibold text-[var(--rose-text)]">A (Problem)</span> and{' '}
-                <span className="font-semibold text-[var(--emerald-text)]">B (Fixed)</span> while the loop stays synced. Only one demo plays at a time.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
-            {AUDIO_DEMO_SPECS.map((spec) => (
-              <InlineAudioClip key={spec.id} demoId={spec.id} />
-            ))}
-          </div>
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+          {AUDIO_DEMO_SPECS.map((spec) => (
+            <InlineAudioClip key={spec.id} demoId={spec.id} />
+          ))}
         </div>
       )}
 
-      <p className="text-[11px] text-[var(--text-muted)]">
-        Output is protected by a built-in −6 dBFS safety limiter &amp; ceiling inside the Web Audio engine. Keep volume comfortable on headphones.
-      </p>
+      <details className="border-t border-[var(--border-subtle)] pt-2.5 text-xs text-[var(--text-secondary)]">
+        <summary className="cursor-pointer font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] select-none">
+          Tips &amp; explanation
+        </summary>
+        <div className="mt-2 space-y-1.5 leading-relaxed">
+          {mode === 'audition' && (
+            <>
+              <p>
+                <strong className="text-[var(--text-primary)]">{selectedSourceInfo.label}:</strong>{' '}
+                {selectedSourceInfo.shortDesc}
+              </p>
+              {presetInfo && (
+                <p>
+                  <strong className="text-[var(--text-primary)]">{presetInfo.name}:</strong>{' '}
+                  {presetInfo.note}
+                </p>
+              )}
+              <p>
+                SQ-5 threshold scale: 0 dB SQ = −18 dBFS (slider spans −46 to 0 dBFS; real SQ-5 goes down to −46 dB SQ / −64 dBFS).
+              </p>
+            </>
+          )}
+          {mode === 'quiz' && (
+            <p>
+              Press Play, flip between Flat Ref and Problem to hear what changed, then pick the offending frequency band.
+            </p>
+          )}
+          {mode === 'symptom' && (
+            <p>
+              Press Play, toggle Flawed / Fixed to compare before and after, then match the audio symptom.
+            </p>
+          )}
+          {mode === 'fix' && (
+            <p>
+              <strong className="text-[var(--text-primary)]">{currentFix.title}:</strong>{' '}
+              {currentFix.brief} Toggle Original / My Fix while listening, then select Check My Fix.
+            </p>
+          )}
+          {mode === 'compare' && (
+            <p>
+              10 synced A/B listening comparisons. Hit Play on any card and switch between A (Problem) and B (Fixed). Only one demo plays at a time.
+            </p>
+          )}
+          <p className="text-[var(--text-muted)]">
+            Output is protected by a built-in −6 dBFS safety limiter and ceiling. Keep volume comfortable on headphones.
+          </p>
+        </div>
+      </details>
     </div>
   );
 }

@@ -5,7 +5,13 @@ import {
   isChannelMutedByGroup,
   type SQ5Action,
 } from '../../state/sq5Reducer';
-import type { MissionStepGuide, SQ5Channel, SQ5ConsoleState, SQ5SoftKey } from '../../types/domain';
+import type {
+  MissionStepGuide,
+  SQ5Channel,
+  SQ5ConsoleState,
+  SQ5SoftKey,
+  SimulatorGuideTarget,
+} from '../../types/domain';
 import { GuideNextBadge, TourHotspotBadge } from './TourAndMissionBar';
 import {
   HPF_SLOPES,
@@ -32,6 +38,25 @@ export interface ChannelStripPanelProps {
   activeTourZone: TourZoneId;
   onSelectTourZone: (zone: TourZoneId) => void;
   activeGuide: MissionStepGuide | null;
+  focusedTarget?: SimulatorGuideTarget | null;
+}
+
+type FocusedStripSection = 'all' | 'preamp' | 'hpf' | 'comp';
+
+function getFocusedStripSection(focusedTarget?: SimulatorGuideTarget | null): FocusedStripSection {
+  if (!focusedTarget) return 'all';
+  if (focusedTarget === 'strip-hpf') return 'hpf';
+  if (focusedTarget === 'strip-comp') return 'comp';
+  if (
+    focusedTarget === 'strip-gain' ||
+    focusedTarget === 'strip-pad' ||
+    focusedTarget === 'strip-48v' ||
+    focusedTarget === 'strip-polarity' ||
+    focusedTarget === 'channel-strip'
+  ) {
+    return 'preamp';
+  }
+  return 'all';
 }
 
 export function ChannelStripPanel({
@@ -43,7 +68,14 @@ export function ChannelStripPanel({
   activeTourZone,
   onSelectTourZone,
   activeGuide,
+  focusedTarget,
 }: ChannelStripPanelProps) {
+  const focusedSection = getFocusedStripSection(focusedTarget);
+  const isFocused = focusedSection !== 'all';
+  const showPreamp = focusedSection === 'all' || focusedSection === 'preamp';
+  const showHpf = focusedSection === 'all' || focusedSection === 'hpf';
+  const showComp = focusedSection === 'all' || focusedSection === 'comp';
+  const showExtras = focusedSection === 'all';
   const selectedGrDb = getChannelCompGrDb(selectedCh, state);
   const selectedMutedByGroup = isChannelMutedByGroup(selectedCh, state);
   const isUsbSource = selectedCh.source === 'USB';
@@ -110,6 +142,8 @@ export function ChannelStripPanel({
   return (
     <div
       className={`rounded-xl bg-[#131926] border p-2.5 flex flex-col justify-between gap-2 transition-all ${
+        isFocused ? 'max-w-md mx-auto w-full' : ''
+      } ${
         tourOpen && activeTourZone === 5
           ? 'border-amber-400 ring-2 ring-amber-400/80 shadow-[0_0_20px_rgba(251,191,36,0.25)]'
           : 'border-[#263042]'
@@ -172,7 +206,10 @@ export function ChannelStripPanel({
           )}
         </div>
 
+        {(showPreamp || showHpf) && (
         <div className="rounded-lg bg-[#0d121c] border border-slate-800 p-2 space-y-1.5">
+          {showPreamp && (
+          <>
           <div className="flex items-center justify-between gap-1">
             <span
               className={`text-[10px] font-mono font-bold uppercase tracking-wider ${
@@ -239,22 +276,24 @@ export function ChannelStripPanel({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[8px] font-mono text-slate-400">
-            <span
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"
-              title="Real SQ-5 indicator: Library key recalls saved channel presets"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
-              Library
-            </span>
-            <span
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"
-              title="Real SQ-5 indicator: lights when an FX or hardware insert is patched on this channel"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-600" />
-              Insert Active
-            </span>
-          </div>
+          {!isFocused && (
+            <div className="flex items-center gap-1.5 text-[8px] font-mono text-slate-400">
+              <span
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"
+                title="Real SQ-5 indicator: Library key recalls saved channel presets"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
+                Library
+              </span>
+              <span
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900/90 border border-slate-700/80"
+                title="Real SQ-5 indicator: lights when an FX or hardware insert is patched on this channel"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-slate-600" />
+                Insert Active
+              </span>
+            </div>
+          )}
 
           {isUsbSource && (
             <div className="text-[9px] text-amber-200 bg-amber-500/15 border border-amber-400/45 rounded px-1.5 py-0.5 leading-snug">
@@ -286,9 +325,12 @@ export function ChannelStripPanel({
               className={`w-full h-1.5 ${isUsbSource ? 'accent-amber-400' : 'accent-cyan-400'}`}
             />
           </div>
+          </>
+          )}
 
+          {showHpf && (
           <div
-            className={`pt-1.5 border-t border-slate-800/80 space-y-1 ${
+            className={`${showPreamp ? 'pt-1.5 border-t border-slate-800/80' : ''} space-y-1 ${
               targetHpf ? `rounded-md p-1 -mx-1 bg-cyan-500/5 border-t-transparent ${guideRingClass(true)}` : ''
             }`}
           >
@@ -351,8 +393,11 @@ export function ChannelStripPanel({
               </div>
             </div>
           </div>
+          )}
         </div>
+        )}
 
+        {showComp && (
         <div className="rounded-lg bg-[#0d121c] border border-slate-800 p-2 space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400">
@@ -481,7 +526,9 @@ export function ChannelStripPanel({
             </div>
           </div>
         </div>
+        )}
 
+        {showExtras && (
         <div className="rounded-lg bg-[#0d121c] border border-slate-800 px-2 py-1.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div
@@ -506,8 +553,10 @@ export function ChannelStripPanel({
             C
           </span>
         </div>
+        )}
       </div>
 
+      {showExtras && (
       <div
         className={`rounded-lg bg-[#0d121c] border p-2 space-y-1.5 transition-all ${
           tourOpen && activeTourZone === 8
@@ -565,6 +614,7 @@ export function ChannelStripPanel({
           })}
         </div>
       </div>
+      )}
     </div>
   );
 }

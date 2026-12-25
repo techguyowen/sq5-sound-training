@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   CheckSquare,
+  ChevronDown,
   Clock,
   Headphones,
   Lightbulb,
@@ -13,7 +14,6 @@ import {
   RotateCcw,
   Search,
   Square,
-  Target,
   Trash2,
   UserCheck,
   Wrench,
@@ -248,7 +248,10 @@ export function BoothTools({
   );
   const [micSearch, setMicSearch] = useState(initialTab === 'mic-guide' ? initialSearch : '');
   const [micCategory, setMicCategory] = useState<MicGuideCategory | 'All'>('All');
+  const [expandedMicId, setExpandedMicId] = useState<string | null>(null);
+  const [expandedFreqRange, setExpandedFreqRange] = useState<string | null>(null);
   const [huddleAudience, setHuddleAudience] = useState<'All' | MentorHuddleCard['audience']>('All');
+  const [expandedHuddleId, setExpandedHuddleId] = useState<string | null>(null);
   const [printingHuddleId, setPrintingHuddleId] = useState<string | null>(null);
   const [printingPocketCard, setPrintingPocketCard] = useState(false);
   const [showFullQuickRef, setShowFullQuickRef] = useState(false);
@@ -1261,9 +1264,21 @@ export function BoothTools({
         <section
           id="panel-mic-guide"
           aria-label="Mic & EQ Guide"
-          className="space-y-4"
+          className="space-y-3"
         >
-          <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 className="text-lg font-bold text-[var(--text-primary)]">Mic &amp; EQ Guide</h2>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)] shrink-0 self-start sm:self-auto"
+            >
+              <Printer className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+              Print
+            </button>
+          </div>
+
+          <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-2.5">
             <div className="flex flex-wrap gap-1.5">
               {MIC_CATEGORIES.map((cat) => (
                 <button
@@ -1281,83 +1296,113 @@ export function BoothTools({
               ))}
             </div>
 
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1 md:w-64">
-                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={micSearch}
-                  onChange={(e) => setMicSearch(e.target.value)}
-                  placeholder="Search vocal, kick, acoustic..."
-                  aria-label="Search mic and EQ guide"
-                  className="w-full pl-9 pr-8 py-1.5 rounded-lg text-xs panel-card text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)]"
-                />
-                {micSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setMicSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                    aria-label="Clear mic guide search"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)] shrink-0"
-              >
-                <Printer className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
-                Print
-              </button>
+            <div className="relative md:w-64">
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={micSearch}
+                onChange={(e) => setMicSearch(e.target.value)}
+                placeholder="Search vocal, kick, acoustic..."
+                aria-label="Search mic and EQ guide"
+                className="w-full pl-9 pr-8 py-1.5 rounded-lg text-xs panel-card text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)]"
+              />
+              {micSearch && (
+                <button
+                  type="button"
+                  onClick={() => setMicSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  aria-label="Clear mic guide search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
           {filteredMicGuide.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredMicGuide.map((entry) => (
-                <div key={entry.id} className="panel-card print-clean rounded-xl p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-base font-bold text-[var(--text-primary)]">
+            <div className="panel-card print-clean rounded-xl overflow-hidden divide-y divide-[var(--border-subtle)]">
+              <div
+                aria-hidden="true"
+                className="hidden sm:grid sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1.8fr)_7.5rem_1rem] print:grid-cols-[minmax(0,1.15fr)_minmax(0,1.8fr)_7.5rem] gap-3 px-4 py-2 bg-[var(--bg-elevated)] text-[10px] font-mono uppercase text-[var(--text-muted)]"
+              >
+                <span>Source</span>
+                <span>Mic</span>
+                <span>HPF</span>
+                <span className="no-print" />
+              </div>
+
+              {filteredMicGuide.map((entry) => {
+                const isExpanded = expandedMicId === entry.id;
+                const shortHpf = entry.hpfHz.split(' (')[0];
+                return (
+                  <div key={entry.id} className="print-clean print:break-inside-avoid">
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() => setExpandedMicId(isExpanded ? null : entry.id)}
+                      className="w-full text-left px-4 py-2.5 hover:bg-[var(--bg-elevated)]/50 transition-colors cursor-pointer grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1.8fr)_7.5rem_1rem] print:grid-cols-[minmax(0,1.15fr)_minmax(0,1.8fr)_7.5rem] gap-x-3 gap-y-1 items-center"
+                    >
+                      <span className="text-sm font-bold text-[var(--text-primary)] truncate print:whitespace-normal print:overflow-visible">
                         {entry.source}
-                      </h3>
-                      <div className="text-xs text-[var(--accent-cyan)] font-medium">
+                      </span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={`no-print sm:order-4 w-4 h-4 text-[var(--text-muted)] shrink-0 transition-transform ${
+                          isExpanded ? 'rotate-180' : ''
+                        }`}
+                      />
+                      <span className="col-span-2 sm:col-span-1 text-xs sm:text-sm text-[var(--accent-cyan)] font-medium truncate print:whitespace-normal print:overflow-visible">
                         {entry.recommendedMic}
+                      </span>
+                      <span className="col-span-2 sm:col-span-1 justify-self-start px-2 py-0.5 rounded text-[11px] font-mono badge-slate whitespace-nowrap">
+                        {shortHpf}
+                      </span>
+                    </button>
+
+                    <div
+                      className={`${
+                        isExpanded ? '' : 'hidden print:block'
+                      } px-4 pb-3.5 pt-2.5 space-y-2.5 border-t border-[var(--border-subtle)]/60 bg-[var(--bg-elevated)]/30`}
+                    >
+                      {entry.hpfHz !== shortHpf && (
+                        <div className="text-xs text-[var(--text-secondary)]">
+                          <span className="font-semibold text-[var(--text-primary)]">HPF: </span>
+                          {entry.hpfHz}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div className="console-elevated rounded-lg p-2.5">
+                          <div className="text-[10px] font-mono uppercase text-[var(--rose-text)] font-bold">
+                            Typical Cuts
+                          </div>
+                          <div className="text-[var(--text-secondary)] mt-0.5">{entry.eqCuts}</div>
+                        </div>
+                        <div className="console-elevated rounded-lg p-2.5">
+                          <div className="text-[10px] font-mono uppercase text-[var(--emerald-text)] font-bold">
+                            Typical Boosts
+                          </div>
+                          <div className="text-[var(--text-secondary)] mt-0.5">
+                            {entry.eqBoosts}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-xs text-[var(--text-secondary)]">
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          Compression:{' '}
+                        </span>
+                        {entry.compression}
+                      </div>
+
+                      <div className="text-xs px-3 py-2 rounded-lg callout-cyan">
+                        <span className="font-bold mr-1">SQ-5 Tip:</span>
+                        <span className="text-[var(--text-primary)]">{entry.sq5Tip}</span>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase badge-slate shrink-0">
-                      HPF {entry.hpfHz}
-                    </span>
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                    <div className="console-elevated rounded-lg p-2.5">
-                      <div className="text-[10px] font-mono uppercase text-[var(--rose-text)] font-bold">
-                        Typical Cuts
-                      </div>
-                      <div className="text-[var(--text-secondary)] mt-0.5">{entry.eqCuts}</div>
-                    </div>
-                    <div className="console-elevated rounded-lg p-2.5">
-                      <div className="text-[10px] font-mono uppercase text-[var(--emerald-text)] font-bold">
-                        Typical Boosts
-                      </div>
-                      <div className="text-[var(--text-secondary)] mt-0.5">{entry.eqBoosts}</div>
-                    </div>
-                  </div>
-
-                  <div className="text-xs text-[var(--text-secondary)]">
-                    <span className="font-semibold text-[var(--text-primary)]">Compression: </span>
-                    {entry.compression}
-                  </div>
-
-                  <div className="text-xs px-3 py-2 rounded-lg callout-cyan">
-                    <span className="font-bold mr-1">SQ-5 Tip:</span>
-                    <span className="text-[var(--text-primary)]">{entry.sq5Tip}</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="panel-card rounded-xl p-8 text-center space-y-2.5">
@@ -1574,15 +1619,10 @@ export function BoothTools({
         <section
           id="panel-cheat-sheet"
           aria-label="Frequency Table"
-          className="panel-card print-clean rounded-xl p-4 sm:p-5 space-y-4"
+          className="panel-card print-clean rounded-xl p-4 sm:p-5 space-y-3"
         >
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-bold text-[var(--text-primary)]">Frequency Table</h2>
-              <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-                Quick problem-solver guide from sub rumble to air.
-              </p>
-            </div>
+            <h2 className="text-lg font-bold text-[var(--text-primary)]">Frequency Table</h2>
             <button
               type="button"
               onClick={() => window.print()}
@@ -1597,29 +1637,68 @@ export function BoothTools({
               <thead>
                 <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
                   <th className="py-2 pr-3">Range</th>
-                  <th className="py-2 pr-3">Band Name</th>
-                  <th className="py-2 pr-3">Character</th>
-                  <th className="py-2 pr-3">Problem Sign</th>
+                  <th className="py-2 pr-3">Sound</th>
                   <th className="py-2">Quick Fix</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {FREQUENCY_CHEAT_SHEET.map((row) => (
-                  <tr key={row.range} className="hover:bg-[var(--bg-elevated)]/50">
-                    <td className="py-2.5 pr-3 font-mono font-bold text-[var(--accent-cyan)] whitespace-nowrap">
-                      {row.range}
-                    </td>
-                    <td className="py-2.5 pr-3 font-semibold text-[var(--text-primary)] whitespace-nowrap">
-                      {row.name}
-                    </td>
-                    <td className="py-2.5 pr-3 text-[var(--text-secondary)]">{row.character}</td>
-                    <td className="py-2.5 pr-3 text-[var(--amber-text)] font-medium">
-                      {row.problemSign}
-                    </td>
-                    <td className="py-2.5 text-[var(--text-primary)]">{row.fix}</td>
-                  </tr>
-                ))}
-              </tbody>
+              {FREQUENCY_CHEAT_SHEET.map((row) => {
+                const isExpanded = expandedFreqRange === row.range;
+                const toggleRow = () =>
+                  setExpandedFreqRange(isExpanded ? null : row.range);
+                return (
+                  <tbody
+                    key={row.range}
+                    className="border-b border-[var(--border-subtle)] last:border-b-0 print:break-inside-avoid"
+                  >
+                    <tr
+                      onClick={toggleRow}
+                      className="hover:bg-[var(--bg-elevated)]/50 cursor-pointer"
+                    >
+                      <td className="py-2.5 pr-3 font-mono font-bold text-[var(--accent-cyan)] whitespace-nowrap align-top">
+                        {row.range}
+                      </td>
+                      <td className="py-2.5 pr-3 font-semibold text-[var(--text-primary)] whitespace-nowrap align-top">
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleRow();
+                          }}
+                          className="inline-flex items-center gap-1.5 text-left cursor-pointer"
+                        >
+                          <span>{row.name}</span>
+                          <ChevronDown
+                            aria-hidden="true"
+                            className={`no-print w-3.5 h-3.5 text-[var(--text-muted)] transition-transform ${
+                              isExpanded ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+                      </td>
+                      <td className="py-2.5 text-[var(--text-primary)] align-top">{row.fix}</td>
+                    </tr>
+                    <tr
+                      className={`${
+                        isExpanded ? '' : 'hidden print:table-row'
+                      } bg-[var(--bg-elevated)]/40`}
+                    >
+                      <td colSpan={3} className="px-3 py-2.5 text-xs sm:text-sm space-y-1">
+                        <div className="text-[var(--text-secondary)]">
+                          <span className="font-semibold text-[var(--text-primary)] mr-1.5">
+                            Character:
+                          </span>
+                          {row.character}
+                        </div>
+                        <div className="text-[var(--amber-text)]">
+                          <span className="font-semibold mr-1.5">Problem sign:</span>
+                          {row.problemSign}
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                );
+              })}
             </table>
           </div>
         </section>
@@ -1821,27 +1900,15 @@ export function BoothTools({
         <section
           id="panel-mentor-huddles"
           aria-label="15-Min Huddles"
-          className="space-y-4"
+          className="space-y-3"
         >
-          <div className="no-print panel-card rounded-xl p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-bold text-[var(--text-primary)]">
-                  Printable 15-Minute Mentor Huddle Cards
-                </h2>
-                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Run a focused hands-on coaching drill at the SQ-5 before soundcheck or midweek
-                  rehearsal. Print a single card or the full pack for your booth binder.
-                </p>
-              </div>
+          <div className="no-print panel-card rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-bold text-[var(--text-primary)]">15-Min Huddles</h2>
 
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                 <span className="text-xs font-mono text-[var(--text-muted)]">
-                  Showing{' '}
-                  <strong className="text-[var(--text-primary)] font-semibold">
-                    {filteredHuddles.length}
-                  </strong>{' '}
-                  of {MENTOR_HUDDLE_CARDS.length} cards
+                  {filteredHuddles.length} of {MENTOR_HUDDLE_CARDS.length}
                 </span>
                 <button
                   type="button"
@@ -1856,7 +1923,7 @@ export function BoothTools({
             </div>
 
             <div
-              className="flex flex-wrap gap-1.5 pt-1 border-t border-[var(--border-subtle)]"
+              className="flex flex-wrap gap-1.5 pt-2.5 border-t border-[var(--border-subtle)]"
               role="group"
               aria-label="Filter huddle cards by audience"
             >
@@ -1888,62 +1955,78 @@ export function BoothTools({
           </div>
 
           {filteredHuddles.length > 0 ? (
-            <div className="space-y-4">
+            <div className="space-y-2.5">
               {filteredHuddles.map((card) => {
+                const isExpanded = expandedHuddleId === card.id;
                 const hiddenInSinglePrint =
                   printingHuddleId !== null && printingHuddleId !== card.id;
                 return (
                   <article
                     key={card.id}
-                    className={`panel-card print-clean rounded-xl p-4 sm:p-6 space-y-4 ${
+                    className={`panel-card print-clean rounded-xl p-4 print:break-inside-avoid ${
                       hiddenInSinglePrint ? 'no-print' : ''
                     }`}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3.5">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono">
-                          <span
-                            className={`px-2 py-0.5 rounded font-bold uppercase ${
-                              card.audience === 'New Volunteer'
-                                ? 'badge-emerald'
-                                : card.audience === 'Team Tabletop'
-                                  ? 'badge-amber'
-                                  : 'badge-violet'
+                    <div className="flex items-start justify-between gap-3">
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={() => setExpandedHuddleId(isExpanded ? null : card.id)}
+                        className="flex-1 min-w-0 text-left flex items-start justify-between gap-3 cursor-pointer"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] leading-snug">
+                              {card.title}
+                            </h3>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-bold badge-cyan shrink-0">
+                              <Clock className="w-3 h-3" />
+                              {card.durationMinutes} min
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase shrink-0 ${
+                                card.audience === 'New Volunteer'
+                                  ? 'badge-emerald'
+                                  : card.audience === 'Team Tabletop'
+                                    ? 'badge-amber'
+                                    : 'badge-violet'
+                              }`}
+                            >
+                              {card.audience}
+                            </span>
+                          </div>
+                          <p
+                            className={`text-xs sm:text-sm text-[var(--text-secondary)] leading-snug ${
+                              isExpanded ? '' : 'line-clamp-1 print:line-clamp-none'
                             }`}
                           >
-                            {card.audience}
-                          </span>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-bold badge-cyan">
-                            <Clock className="w-3 h-3" />
-                            {card.durationMinutes} min
-                          </span>
+                            {card.goal}
+                          </p>
                         </div>
-                        <h3 className="text-lg font-bold text-[var(--text-primary)] leading-snug">
-                          {card.title}
-                        </h3>
-                      </div>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={`no-print w-4 h-4 mt-1 text-[var(--text-muted)] shrink-0 transition-transform ${
+                            isExpanded ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
 
                       <button
                         type="button"
                         onClick={() => handlePrintSingleHuddle(card.id)}
-                        className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated text-[var(--text-primary)] hover:border-[var(--accent-cyan)] shrink-0"
+                        aria-label={`Print ${card.title}`}
+                        className="no-print inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold console-elevated text-[var(--text-primary)] hover:border-[var(--accent-cyan)] shrink-0"
                       >
                         <Printer className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
-                        Print Huddle Card
+                        <span className="hidden sm:inline">Print</span>
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-                      <div className="lg:col-span-2 rounded-lg callout-cyan p-3.5 flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
-                        <Target className="w-4 h-4 shrink-0 mt-0.5" />
-                        <div>
-                          <div className="text-[10px] font-mono font-bold uppercase tracking-wider mb-0.5">
-                            Huddle Goal
-                          </div>
-                          <p className="text-[var(--text-primary)]">{card.goal}</p>
-                        </div>
-                      </div>
-
+                    <div
+                      className={`${
+                        isExpanded ? '' : 'hidden print:block'
+                      } pt-4 mt-3 border-t border-[var(--border-subtle)] space-y-4`}
+                    >
                       <div className="console-elevated rounded-lg p-3.5 space-y-2 text-xs">
                         <div className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)]">
                           <Wrench className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
@@ -1958,53 +2041,53 @@ export function BoothTools({
                           ))}
                         </ul>
                       </div>
-                    </div>
 
-                    <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
-                      <table className="w-full text-left border-collapse text-xs min-w-[600px]">
-                        <thead>
-                          <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
-                            <th className="py-2.5 px-3 w-28 whitespace-nowrap">Minute</th>
-                            <th className="py-2.5 px-3">What to Do &amp; Say</th>
-                            <th className="py-2.5 px-3 w-64">Pass Check</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--border-subtle)]">
-                          {card.steps.map((step, sIdx) => (
-                            <tr
-                              key={`${card.id}-step-${sIdx}`}
-                              className="hover:bg-[var(--bg-elevated)]/40"
-                            >
-                              <td className="py-2.5 px-3 font-mono font-bold text-[var(--accent-cyan)] align-top whitespace-nowrap">
-                                {step.minute}
-                              </td>
-                              <td className="py-2.5 px-3 text-[var(--text-primary)] leading-relaxed align-top">
-                                {step.prompt}
-                              </td>
-                              <td className="py-2.5 px-3 text-[var(--emerald-text)] leading-relaxed align-top">
-                                {step.check}
-                              </td>
+                      <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
+                        <table className="w-full text-left border-collapse text-xs min-w-[600px]">
+                          <thead>
+                            <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
+                              <th className="py-2.5 px-3 w-28 whitespace-nowrap">Minute</th>
+                              <th className="py-2.5 px-3">What to Do &amp; Say</th>
+                              <th className="py-2.5 px-3 w-64">Pass Check</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div className="rounded-lg callout-emerald px-3.5 py-3 flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
-                      <MessageSquare className="w-4 h-4 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--emerald-text)] mr-2">
-                          Closing Debrief:
-                        </span>
-                        <span className="text-[var(--text-primary)]">{card.debriefQuestion}</span>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--border-subtle)]">
+                            {card.steps.map((step, sIdx) => (
+                              <tr
+                                key={`${card.id}-step-${sIdx}`}
+                                className="hover:bg-[var(--bg-elevated)]/40"
+                              >
+                                <td className="py-2.5 px-3 font-mono font-bold text-[var(--accent-cyan)] align-top whitespace-nowrap">
+                                  {step.minute}
+                                </td>
+                                <td className="py-2.5 px-3 text-[var(--text-primary)] leading-relaxed align-top">
+                                  {step.prompt}
+                                </td>
+                                <td className="py-2.5 px-3 text-[var(--emerald-text)] leading-relaxed align-top">
+                                  {step.check}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
-                    </div>
 
-                    <div className="hidden print-only pt-3 border-t border-[var(--border-subtle)]">
-                      <div className="grid grid-cols-3 gap-6 text-[10px] font-mono uppercase text-[var(--text-muted)] pt-3">
-                        <div className="border-t border-[var(--border-subtle)] pt-1">Mentor</div>
-                        <div className="border-t border-[var(--border-subtle)] pt-1">Trainee</div>
-                        <div className="border-t border-[var(--border-subtle)] pt-1">Date</div>
+                      <div className="rounded-lg callout-emerald px-3.5 py-3 flex items-start gap-2.5 text-xs sm:text-sm leading-relaxed">
+                        <MessageSquare className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--emerald-text)] mr-2">
+                            Closing Debrief:
+                          </span>
+                          <span className="text-[var(--text-primary)]">{card.debriefQuestion}</span>
+                        </div>
+                      </div>
+
+                      <div className="hidden print-only pt-3 border-t border-[var(--border-subtle)]">
+                        <div className="grid grid-cols-3 gap-6 text-[10px] font-mono uppercase text-[var(--text-muted)] pt-3">
+                          <div className="border-t border-[var(--border-subtle)] pt-1">Mentor</div>
+                          <div className="border-t border-[var(--border-subtle)] pt-1">Trainee</div>
+                          <div className="border-t border-[var(--border-subtle)] pt-1">Date</div>
+                        </div>
                       </div>
                     </div>
                   </article>

@@ -696,7 +696,7 @@ export function SQ5Simulator({
           {stepFocus.panel === 'strip' && (() => {
             const extras = renderFocusedExtras();
             return (
-              <div className={`${extras ? 'max-w-3xl' : 'max-w-lg'} mx-auto space-y-3`}>
+              <div className={`${extras ? 'max-w-3xl' : 'max-w-md'} mx-auto space-y-3`}>
                 {renderFocusedStripTargetBar()}
                 <div className={extras ? 'grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_240px] gap-4 items-start' : ''}>
                   <ChannelStripPanel
@@ -708,6 +708,7 @@ export function SQ5Simulator({
                     activeTourZone={activeTourZone}
                     onSelectTourZone={handleSelectTourZone}
                     activeGuide={activeGuide}
+                    focusedTarget={stepGuide?.target ?? null}
                   />
                   {extras}
                 </div>
