@@ -12,7 +12,6 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
       'Understand the 5 building blocks of every church sound system in plain English—before touching a single decibel formula or EQ curve.',
     estimatedMinutes: 10,
     tags: ['Signal Flow', 'Audio Chain', 'FOH', 'In-Ear Monitors', 'Livestream', 'Booth Etiquette'],
-    personas: ['beginner'],
     summaryCard: {
       title: 'Lesson 1 Cheat Sheet: Follow the Sound',
       points: [
@@ -191,7 +190,6 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
       'Tell every cable on a church stage apart in 2 seconds, plug instruments in safely, and avoid loud buzzes, pops, and damaged laptops.',
     estimatedMinutes: 11,
     tags: ['XLR', 'TS vs TRS', 'DI Box', 'Balanced Audio', 'Ground Lift', 'Stage Safety'],
-    personas: ['beginner'],
     summaryCard: {
       title: 'Lesson 2 Cheat Sheet: Stage Cables & Safety',
       points: [
@@ -361,7 +359,6 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
       'Build everyday listening intuition for bass, mids, treble, muddy voices, and smooth compression—using your ears before meeting decibel formulas.',
     estimatedMinutes: 10,
     tags: ['Ear Training', 'Tone', 'Bass Mid Treble', 'Mud', 'Compression', 'Web Audio Lab'],
-    personas: ['beginner'],
     summaryCard: {
       title: 'Lesson 3 Cheat Sheet: Trust Your Ears First',
       points: [
@@ -533,7 +530,6 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
       'A calm, Sunday-ready playbook for volunteers running speaking mics and ProPresenter media—before you ever have to touch a full worship band.',
     estimatedMinutes: 11,
     tags: ['Sermon Mix', 'Earset Mic', 'Lavalier', 'ProPresenter', 'Transitions', 'Stage Scripts'],
-    personas: ['beginner'],
     summaryCard: {
       title: 'Lesson 4 Cheat Sheet: Speaking & Media Sundays',
       points: [
@@ -1600,7 +1596,6 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
       'Apply Gain-Before-Feedback math and NOM rules, ring out rooms with the SQ-5 31-band RTA, and time-align delay speakers using the speed of sound.',
     estimatedMinutes: 17,
     tags: ['Acoustics', 'GBF', 'NOM', 'RTA', 'Time Alignment', 'Comb Filtering'],
-    personas: ['experienced'],
     learningObjectives: [
       'Apply the Gain-Before-Feedback (GBF) equation and Number of Open Mics (NOM) rule to explain why muting unused mics and using AMM dramatically stabilize church audio.',
       'Execute a disciplined room and monitor ringing-out procedure using the SQ-5 31-band RTA, PEQ, and GEQ without hollowing out vocal tone.',
@@ -1741,7 +1736,6 @@ export const FUNDAMENTALS_LESSONS: Lesson[] = [
       'Hit -14 LUFS / -1 dBTP livestream targets, account for SQ-5 sample-peak limiters, maintain wireless RF hygiene, and isolate dead channels fast.',
     estimatedMinutes: 17,
     tags: ['LUFS', 'Livestream', 'Wireless RF', 'Troubleshooting', 'Half-Splitting', 'Ground Loop'],
-    personas: ['experienced'],
     learningObjectives: [
       'Deliver church livestreams hitting -14 LUFS integrated loudness and -1 dBTP true peak ceiling using a dedicated Broadcast Bus plus encoder true-peak limiting.',
       'Set SQ-5 sample-peak broadcast limiting accurately (+16/+17 dB threshold = -2/-1 dBFS, NOT -1 dB = -19 dBFS) without confusing dBFS for dBTP.',

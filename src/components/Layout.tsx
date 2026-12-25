@@ -1,17 +1,22 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import {
   AlertTriangle,
   BookOpen,
   ClipboardList,
+  Download,
   Home,
   Moon,
+  Printer,
+  RotateCcw,
   Search,
   Sliders,
   SlidersHorizontal,
   Sun,
+  Upload,
 } from 'lucide-react';
-import type { AppView, ExperienceMode } from '../types/domain';
+import type { AppView } from '../types/domain';
 import { useProgress } from '../state/ProgressContext';
+import { exportProgressJson } from '../state/storage';
 
 interface LayoutProps {
   activeView: AppView;
@@ -29,12 +34,6 @@ const NAV_ITEMS: { id: AppView; label: string; shortLabel: string; icon: typeof 
   { id: 'tools', label: 'Booth Tools', shortLabel: 'Tools', icon: ClipboardList },
 ];
 
-const PERSONA_OPTIONS: { id: ExperienceMode; label: string }[] = [
-  { id: 'beginner', label: 'New' },
-  { id: 'experienced', label: 'SQ-5 Transition' },
-  { id: 'all', label: 'All' },
-];
-
 export function Layout({
   activeView,
   onNavigate,
@@ -42,27 +41,37 @@ export function Layout({
   overallPercent,
   children,
 }: LayoutProps) {
-  const { progress, setTheme, setExperienceMode } = useProgress();
+  const { progress, setTheme, importProgress, resetAllProgress } = useProgress();
   const isDark = progress.theme === 'dark';
   const clampedPercent = Math.min(100, Math.max(0, overallPercent));
 
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(
+    null,
+  );
   const prefsRef = useRef<HTMLDivElement | null>(null);
   const prefsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const closePrefs = () => {
+    setPrefsOpen(false);
+    setConfirmReset(false);
+  };
 
   useEffect(() => {
     if (!prefsOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setPrefsOpen(false);
+        closePrefs();
         prefsButtonRef.current?.focus();
       }
     };
 
     const handlePointerDown = (e: MouseEvent) => {
       if (prefsRef.current && !prefsRef.current.contains(e.target as Node)) {
-        setPrefsOpen(false);
+        closePrefs();
       }
     };
 
@@ -74,6 +83,36 @@ export function Layout({
     };
   }, [prefsOpen]);
 
+  const handleExport = () => {
+    const json = exportProgressJson(progress);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sq5-sound-training-progress-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatusMessage({ kind: 'ok', text: 'Backup exported.' });
+  };
+
+  const handleImportFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const ok = importProgress(String(reader.result ?? ''));
+      setStatusMessage(
+        ok
+          ? { kind: 'ok', text: 'Progress restored.' }
+          : { kind: 'error', text: 'Invalid backup file.' },
+      );
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-console)] text-[var(--text-primary)]">
       <header className="no-print sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md">
@@ -83,20 +122,9 @@ export function Layout({
             onClick={() => onNavigate('dashboard')}
             className="flex items-center gap-2 text-left group min-w-0 shrink-0"
           >
-            <div className="w-8 h-8 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 relative overflow-hidden group-hover:border-[var(--accent-cyan)]/60 transition-colors">
-              <span className="absolute inset-x-0 top-0 h-[3px] bg-[var(--accent-cyan)]" />
-              <span className="text-[10px] font-black font-mono tracking-tight text-[var(--accent-cyan)]">
-                SQ-5
-              </span>
-            </div>
-            <div className="leading-tight min-w-0">
-              <div className="text-xs sm:text-sm font-bold tracking-tight text-[var(--text-primary)] group-hover:text-[var(--accent-cyan)] transition-colors whitespace-nowrap">
-                Church Sound Academy
-              </div>
-              <div className="text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)] font-mono truncate">
-                SQ-5 Training
-              </div>
-            </div>
+            <span className="text-sm sm:text-base font-bold tracking-tight text-[var(--text-primary)] group-hover:text-[var(--accent-cyan)] transition-colors whitespace-nowrap">
+              Church Sound Academy
+            </span>
           </button>
 
           <nav className="hidden lg:flex items-center gap-1" aria-label="Primary navigation">
@@ -141,11 +169,15 @@ export function Layout({
               <button
                 ref={prefsButtonRef}
                 type="button"
-                onClick={() => setPrefsOpen((open) => !open)}
+                onClick={() => {
+                  setStatusMessage(null);
+                  setConfirmReset(false);
+                  setPrefsOpen((open) => !open);
+                }}
                 aria-label="Preferences"
                 aria-haspopup="menu"
                 aria-expanded={prefsOpen}
-                title="Preferences: learning path, theme, and readiness"
+                title="Preferences: theme, progress, backup and reset"
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
                   prefsOpen
                     ? 'border-[var(--accent-cyan)]/60 bg-[var(--bg-elevated)] text-[var(--text-primary)]'
@@ -160,15 +192,13 @@ export function Layout({
                 <div
                   role="menu"
                   aria-label="Preferences"
-                  className="absolute right-0 mt-2 w-64 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl p-3.5 space-y-3.5 z-50"
+                  className="absolute right-0 mt-2 w-72 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl p-4 space-y-3.5 z-50"
                 >
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-medium text-[var(--text-muted)]">
-                        Overall Readiness
-                      </span>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-[var(--text-muted)]">Progress</span>
                       <span className="font-mono font-semibold text-[var(--text-primary)]">
-                        {clampedPercent}% Ready
+                        {clampedPercent}% done
                       </span>
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
@@ -179,48 +209,8 @@ export function Layout({
                     </div>
                   </div>
 
-                  <div className="border-t border-[var(--border-subtle)] pt-3 space-y-2">
-                    <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                      Experience Mode
-                    </div>
-                    <div
-                      className="grid grid-cols-1 gap-1"
-                      role="group"
-                      aria-label="Experience mode"
-                    >
-                      {PERSONA_OPTIONS.map((opt) => {
-                        const active = progress.experienceMode === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            role="menuitemradio"
-                            aria-checked={active}
-                            onClick={() => {
-                              setExperienceMode(opt.id, true);
-                              setPrefsOpen(false);
-                            }}
-                            className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium text-left transition-colors ${
-                              active
-                                ? 'badge-cyan font-semibold'
-                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
-                            }`}
-                          >
-                            <span>{opt.label}</span>
-                            {active && (
-                              <span
-                                className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)]"
-                                aria-hidden="true"
-                              />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
                   <div className="border-t border-[var(--border-subtle)] pt-3 flex items-center justify-between">
-                    <span className="text-[11px] font-medium text-[var(--text-muted)]">Theme</span>
+                    <span className="text-xs font-medium text-[var(--text-muted)]">Theme</span>
                     <button
                       type="button"
                       role="menuitem"
@@ -240,6 +230,102 @@ export function Layout({
                         </>
                       )}
                     </button>
+                  </div>
+
+                  <div className="border-t border-[var(--border-subtle)] pt-3 space-y-2">
+                    <div className="text-xs font-medium text-[var(--text-muted)]">
+                      Backup, Print &amp; Reset
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={handleExport}
+                        className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60 transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+                        <span>Export JSON</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60 transition-colors"
+                      >
+                        <Upload className="w-3.5 h-3.5 text-[var(--accent-emerald)]" />
+                        <span>Import JSON</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          closePrefs();
+                          window.print();
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60 transition-colors"
+                      >
+                        <Printer className="w-3.5 h-3.5 text-[var(--accent-amber)]" />
+                        <span>Print Summary</span>
+                      </button>
+
+                      {!confirmReset ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => setConfirmReset(true)}
+                          className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium badge-rose hover:brightness-110 transition-colors"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Reset</span>
+                        </button>
+                      ) : (
+                        <div className="col-span-2 flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg badge-rose">
+                          <span className="text-xs font-semibold">Clear all progress?</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                resetAllProgress();
+                                setConfirmReset(false);
+                                setStatusMessage({ kind: 'ok', text: 'Progress reset.' });
+                              }}
+                              className="px-2 py-0.5 rounded bg-[var(--accent-crimson)] text-white text-xs font-bold hover:brightness-110"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmReset(false)}
+                              className="px-2 py-0.5 rounded bg-[var(--bg-elevated)] text-[var(--text-secondary)] text-xs font-medium hover:text-[var(--text-primary)]"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="application/json,.json"
+                      onChange={handleImportFile}
+                      className="hidden"
+                    />
+
+                    <div aria-live="polite" className="min-h-0">
+                      {statusMessage && (
+                        <div
+                          className={`text-xs px-2.5 py-1.5 rounded-lg ${
+                            statusMessage.kind === 'ok' ? 'callout-emerald' : 'callout-rose'
+                          }`}
+                        >
+                          {statusMessage.text}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}

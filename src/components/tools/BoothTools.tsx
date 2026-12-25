@@ -1,28 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  ArrowLeftRight,
-  BookOpen,
+  ArrowLeft,
   CheckCircle2,
   CheckSquare,
-  ClipboardList,
   Clock,
   Headphones,
-  Layers,
   Lightbulb,
   MessageSquare,
-  Mic2,
   Plus,
   Printer,
   RotateCcw,
   Search,
-  SlidersHorizontal,
   Square,
-  Table2,
   Target,
   Trash2,
   UserCheck,
-  Users,
   Wrench,
   X,
 } from 'lucide-react';
@@ -55,6 +48,7 @@ export type BoothTab =
   | 'ear-lab'
   | 'checklists'
   | 'mic-guide'
+  | 'pocket-card'
   | 'cheat-sheet'
   | 'patch-sheet'
   | 'mentor-huddles';
@@ -77,13 +71,31 @@ interface FlashcardItem {
 
 type FlashcardDeckFilter = 'all' | 'glossary' | 'frequencies' | 'situations';
 
-type BoothBucketId = 'learn' | 'reference' | 'sunday-prep';
-
-const BOOTH_BUCKETS: { id: BoothBucketId; label: string; icon: typeof ClipboardList }[] = [
-  { id: 'learn', label: 'Learn & Practice', icon: BookOpen },
-  { id: 'reference', label: 'Booth Reference', icon: SlidersHorizontal },
-  { id: 'sunday-prep', label: 'Sunday Prep & Team', icon: ClipboardList },
+const PRIMARY_SUNDAY_TOOLS: { id: BoothTab; label: string }[] = [
+  { id: 'checklists', label: 'Checklist' },
+  { id: 'pocket-card', label: 'Pocket Card' },
+  { id: 'glossary', label: 'Glossary' },
 ];
+
+const PRACTICE_LINKS: { id: BoothTab; label: string }[] = [
+  { id: 'ear-lab', label: 'Audio Lab' },
+  { id: 'flashcards', label: 'Flashcards' },
+];
+
+const LEADER_LINKS: { id: BoothTab; label: string }[] = [
+  { id: 'mic-guide', label: 'Mic & EQ Guide' },
+  { id: 'cheat-sheet', label: 'Frequency Table' },
+  { id: 'patch-sheet', label: 'Patch Sheet' },
+  { id: 'mentor-huddles', label: 'Huddles' },
+  { id: 'translator', label: 'Translator' },
+];
+
+const SAFETY_DETAIL_PATTERN =
+  /\+48v|\bphantom\b|\bamps?\b|\bpower\w*|\bground\w*|\bmute\w*|\bpop\w*|\bfeedback\b|\bdamage\w*|\bclip\w*|\bunplug\w*|\bshut ?down\b|\bspeakers?\b|\bears?\b|\bstatic\b|\besd\b|\bprotect\w*/i;
+
+function isSafetyChecklistDetail(detail: string): boolean {
+  return SAFETY_DETAIL_PATTERN.test(detail);
+}
 
 const GLOSSARY_CATEGORIES: (GlossaryCategory | 'All')[] = [
   'All',
@@ -219,10 +231,27 @@ export function BoothTools({
   } = useProgress();
 
   const [activeTab, setActiveTab] = useState<BoothTab>(initialTab);
+  const [showLanding, setShowLanding] = useState<boolean>(
+    () => !initialSearch && initialTab === 'glossary',
+  );
+  const lastSentTabRef = useRef<BoothTab>(initialTab);
   const [glossarySearch, setGlossarySearch] = useState(
     initialTab === 'glossary' ? initialSearch : '',
   );
   const [glossaryCategory, setGlossaryCategory] = useState<GlossaryCategory | 'All'>('All');
+  const [selectedGlossaryId, setSelectedGlossaryId] = useState<string | null>(() => {
+    if (initialTab !== 'glossary' || !initialSearch.trim()) return null;
+    const q = initialSearch.trim().toLowerCase();
+    const matches = GLOSSARY_ENTRIES.filter(
+      (entry) =>
+        entry.term.toLowerCase().includes(q) ||
+        (entry.shortLabel?.toLowerCase().includes(q) ?? false) ||
+        entry.category.toLowerCase().includes(q) ||
+        entry.plainEnglish.toLowerCase().includes(q) ||
+        entry.sundayExample.toLowerCase().includes(q),
+    );
+    return matches.length === 1 ? matches[0].id : null;
+  });
   const [translatorSearch, setTranslatorSearch] = useState(
     initialTab === 'translator' ? initialSearch : '',
   );
@@ -241,52 +270,47 @@ export function BoothTools({
   const [socketDrafts, setSocketDrafts] = useState<Record<number, string>>({});
 
   useEffect(() => {
-    setActiveTab(initialTab);
-    if (initialSearch) {
+    const trimmed = initialSearch.trim();
+    const tabChangedExternally = initialTab !== lastSentTabRef.current;
+
+    if (trimmed) {
+      lastSentTabRef.current = initialTab;
+      setActiveTab(initialTab);
+      setShowLanding(false);
       if (initialTab === 'glossary') {
         setGlossarySearch(initialSearch);
         setGlossaryCategory('All');
+        const q = trimmed.toLowerCase();
+        const matches = GLOSSARY_ENTRIES.filter(
+          (entry) =>
+            entry.term.toLowerCase().includes(q) ||
+            (entry.shortLabel?.toLowerCase().includes(q) ?? false) ||
+            entry.category.toLowerCase().includes(q) ||
+            entry.plainEnglish.toLowerCase().includes(q) ||
+            entry.sundayExample.toLowerCase().includes(q),
+        );
+        setSelectedGlossaryId(matches.length === 1 ? matches[0].id : null);
       } else if (initialTab === 'translator') {
         setTranslatorSearch(initialSearch);
       } else if (initialTab === 'mic-guide') {
         setMicSearch(initialSearch);
         setMicCategory('All');
       }
+      return;
+    }
+
+    if (tabChangedExternally) {
+      lastSentTabRef.current = initialTab;
+      setActiveTab(initialTab);
+      setShowLanding(false);
     }
   }, [initialTab, initialSearch]);
 
-  const switchTab = (tab: BoothTab) => {
+  const openTool = (tab: BoothTab) => {
+    lastSentTabRef.current = tab;
     setActiveTab(tab);
+    setShowLanding(false);
     onTabChange?.(tab);
-  };
-
-  const tabs: {
-    id: BoothTab;
-    label: string;
-    icon: typeof ClipboardList;
-    bucket: BoothBucketId;
-  }[] = useMemo(
-    () => [
-      { id: 'glossary', label: `Glossary (${GLOSSARY_ENTRIES.length})`, icon: BookOpen, bucket: 'learn' },
-      { id: 'flashcards', label: `Flashcards (${FLASHCARD_DECK.length})`, icon: Layers, bucket: 'learn' },
-      { id: 'ear-lab', label: 'Audio Lab', icon: Headphones, bucket: 'learn' },
-      { id: 'translator', label: `Translator (${TRANSLATOR_ENTRIES.length})`, icon: ArrowLeftRight, bucket: 'reference' },
-      { id: 'mic-guide', label: 'Mic & EQ Guide', icon: Mic2, bucket: 'reference' },
-      { id: 'cheat-sheet', label: 'Frequency & Quick Ref', icon: SlidersHorizontal, bucket: 'reference' },
-      { id: 'checklists', label: 'Sunday Checklists', icon: ClipboardList, bucket: 'sunday-prep' },
-      { id: 'patch-sheet', label: 'Patch Sheet', icon: Table2, bucket: 'sunday-prep' },
-      { id: 'mentor-huddles', label: '15-Min Huddles', icon: Users, bucket: 'sunday-prep' },
-    ],
-    [],
-  );
-
-  const activeBucket = tabs.find((t) => t.id === activeTab)?.bucket ?? 'learn';
-  const activeBucketTabs = tabs.filter((t) => t.bucket === activeBucket);
-
-  const switchBucket = (bucket: BoothBucketId) => {
-    if (bucket === activeBucket) return;
-    const firstTab = tabs.find((t) => t.bucket === bucket);
-    if (firstTab) switchTab(firstTab.id);
   };
 
   useEffect(() => {
@@ -303,7 +327,7 @@ export function BoothTools({
     window.print();
   };
 
-  const handlePrintCheatSheetAll = () => {
+  const handlePrintFullPocketRef = () => {
     flushSync(() => setPrintingPocketCard(false));
     window.print();
   };
@@ -316,28 +340,6 @@ export function BoothTools({
   const handlePrintAllHuddles = () => {
     flushSync(() => setPrintingHuddleId(null));
     window.print();
-  };
-
-  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    e.preventDefault();
-    const idx = activeBucketTabs.findIndex((t) => t.id === activeTab);
-    const nextIdx =
-      e.key === 'ArrowRight'
-        ? (idx + 1) % activeBucketTabs.length
-        : (idx - 1 + activeBucketTabs.length) % activeBucketTabs.length;
-    switchTab(activeBucketTabs[nextIdx].id);
-  };
-
-  const handleBucketKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    e.preventDefault();
-    const idx = BOOTH_BUCKETS.findIndex((b) => b.id === activeBucket);
-    const nextIdx =
-      e.key === 'ArrowRight'
-        ? (idx + 1) % BOOTH_BUCKETS.length
-        : (idx - 1 + BOOTH_BUCKETS.length) % BOOTH_BUCKETS.length;
-    switchBucket(BOOTH_BUCKETS[nextIdx].id);
   };
 
   const checkedCount = CHECKLIST_ITEMS.filter((item) => progress.checkedItems[item.id]).length;
@@ -427,8 +429,16 @@ export function BoothTools({
     [currentCard, reviewFlashcard, cardMode, activeDeck.length],
   );
 
+  const selectedGlossaryEntry = useMemo(
+    () =>
+      selectedGlossaryId
+        ? (GLOSSARY_ENTRIES.find((entry) => entry.id === selectedGlossaryId) ?? null)
+        : null,
+    [selectedGlossaryId],
+  );
+
   useEffect(() => {
-    if (activeTab !== 'flashcards') return;
+    if (showLanding || activeTab !== 'flashcards') return;
     const handleKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -444,7 +454,7 @@ export function BoothTools({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [activeTab, currentCard]);
+  }, [showLanding, activeTab, currentCard]);
 
   const persistPatchSheet = (nextRows: PatchSheetRow[]) => {
     importProgress(exportProgressJson({ ...progress, patchSheet: nextRows }));
@@ -501,107 +511,98 @@ export function BoothTools({
     });
   };
 
-  return (
-    <div className="space-y-5">
-      <div className="no-print space-y-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[var(--text-primary)] flex items-center gap-2.5">
-            <ClipboardList className="w-6 h-6 text-[var(--accent-cyan)]" />
-            Booth Reference &amp; Sunday Tools
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Quick-access learning tools, booth references, and Sunday prep sheets.
-          </p>
+  if (showLanding) {
+    return (
+      <div className="max-w-3xl mx-auto py-8 sm:py-14 space-y-10">
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text-primary)]">
+          Sunday
+        </h1>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {PRIMARY_SUNDAY_TOOLS.map((tool) => (
+            <button
+              key={tool.id}
+              type="button"
+              onClick={() => openTool(tool.id)}
+              className="w-full rounded-xl px-6 py-8 sm:py-10 text-center text-lg sm:text-xl font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+            >
+              {tool.label}
+            </button>
+          ))}
         </div>
 
-        <div className="space-y-2">
-          <div
-            className="flex flex-wrap gap-2"
-            role="group"
-            aria-label="Booth tool categories"
-            onKeyDown={handleBucketKeyDown}
-          >
-            {BOOTH_BUCKETS.map((bucket) => {
-              const Icon = bucket.icon;
-              const isActive = activeBucket === bucket.id;
-              return (
+        <div className="space-y-3 text-base text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium text-[var(--text-primary)] mr-2">For practice</span>
+            {PRACTICE_LINKS.map((link, idx) => (
+              <span key={link.id} className="inline-flex items-center gap-2">
+                {idx > 0 && (
+                  <span className="text-[var(--text-muted)]" aria-hidden="true">
+                    ·
+                  </span>
+                )}
                 <button
-                  key={bucket.id}
                   type="button"
-                  aria-pressed={isActive}
-                  onClick={() => switchBucket(bucket.id)}
-                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold border transition-all ${
-                    isActive
-                      ? 'badge-cyan'
-                      : 'panel-card text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
+                  onClick={() => openTool(link.id)}
+                  className="hover:text-[var(--accent-cyan)] underline-offset-4 hover:underline transition-colors cursor-pointer"
                 >
-                  <Icon className="w-4 h-4" />
-                  <span>{bucket.label}</span>
+                  {link.label}
                 </button>
-              );
-            })}
+              </span>
+            ))}
           </div>
 
-          <div
-            className="flex flex-wrap gap-1.5"
-            role="tablist"
-            aria-label="Booth tool sections"
-            onKeyDown={handleTabKeyDown}
-          >
-            {activeBucketTabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium text-[var(--text-primary)] mr-2">For leaders</span>
+            {LEADER_LINKS.map((link, idx) => (
+              <span key={link.id} className="inline-flex items-center gap-2">
+                {idx > 0 && (
+                  <span className="text-[var(--text-muted)]" aria-hidden="true">
+                    ·
+                  </span>
+                )}
                 <button
-                  key={tab.id}
                   type="button"
-                  role="tab"
-                  id={`tab-${tab.id}`}
-                  aria-selected={active}
-                  aria-controls={`panel-${tab.id}`}
-                  onClick={() => switchTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                    active
-                      ? 'bg-[var(--accent-cyan)]/15 border-[var(--accent-cyan)]/60 text-[var(--accent-cyan)]'
-                      : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
+                  onClick={() => openTool(link.id)}
+                  className="hover:text-[var(--accent-cyan)] underline-offset-4 hover:underline transition-colors cursor-pointer"
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
+                  {link.label}
                 </button>
-              );
-            })}
+              </span>
+            ))}
           </div>
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="no-print">
+        <button
+          type="button"
+          onClick={() => setShowLanding(true)}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent-cyan)] transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>All Booth Tools</span>
+        </button>
+      </div>
 
       {activeTab === 'glossary' && (
-        <section
-          role="tabpanel"
-          id="panel-glossary"
-          aria-labelledby="tab-glossary"
-          className="space-y-4"
-        >
+        <section id="panel-glossary" aria-label="Glossary" className="space-y-4">
           <div className="panel-card rounded-xl p-4 sm:p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-[var(--text-primary)]">
-                  Plain-English SQ-5 &amp; Church Audio Glossary
-                </h2>
-                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Every button, cable, and mixing acronym decoded in plain English — with a
-                  practical Sunday morning example on every card.
+                <h2 className="text-lg font-bold text-[var(--text-primary)]">Glossary</h2>
+                <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+                  Search or pick a term to see its plain-English definition.
                 </p>
               </div>
 
               <div className="no-print flex items-center gap-2.5 shrink-0">
                 <span className="text-xs font-mono text-[var(--text-muted)]">
-                  Showing{' '}
-                  <strong className="text-[var(--text-primary)] font-semibold">
-                    {filteredGlossary.length}
-                  </strong>{' '}
-                  of {GLOSSARY_ENTRIES.length} terms
+                  {filteredGlossary.length} of {GLOSSARY_ENTRIES.length} terms
                 </span>
                 <button
                   type="button"
@@ -609,12 +610,34 @@ export function BoothTools({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)]"
                 >
                   <Printer className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
-                  Print Glossary
+                  Print
                 </button>
               </div>
             </div>
 
-            <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1 border-t border-[var(--border-subtle)]">
+            <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]">
+              <div className="relative w-full lg:w-80">
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={glossarySearch}
+                  onChange={(e) => setGlossarySearch(e.target.value)}
+                  placeholder="Search SEL, PAFL, Gain, XLR, Aux..."
+                  aria-label="Search plain-english glossary"
+                  className="w-full pl-9 pr-8 py-2 rounded-lg text-sm bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)]"
+                />
+                {glossarySearch && (
+                  <button
+                    type="button"
+                    onClick={() => setGlossarySearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    aria-label="Clear glossary search"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
               <div className="flex flex-wrap gap-1.5">
                 {GLOSSARY_CATEGORIES.map((cat) => {
                   const active = glossaryCategory === cat;
@@ -634,74 +657,78 @@ export function BoothTools({
                   );
                 })}
               </div>
-
-              <div className="relative w-full lg:w-72">
-                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={glossarySearch}
-                  onChange={(e) => setGlossarySearch(e.target.value)}
-                  placeholder="Search SEL, PAFL, Gain, XLR, Aux..."
-                  aria-label="Search plain-english glossary"
-                  className="w-full pl-9 pr-8 py-1.5 rounded-lg text-xs bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)]"
-                />
-                {glossarySearch && (
-                  <button
-                    type="button"
-                    onClick={() => setGlossarySearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                    aria-label="Clear glossary search"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
             </div>
           </div>
 
-          {filteredGlossary.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredGlossary.map((entry) => (
-                <article
-                  key={entry.id}
-                  className="panel-card rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5"
+          {selectedGlossaryEntry && (
+            <article className="panel-card print-clean rounded-xl p-5 sm:p-6 space-y-4 border-[var(--accent-cyan)]/50">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-xl font-bold text-[var(--text-primary)] leading-snug">
+                      {selectedGlossaryEntry.term}
+                    </h3>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-md text-[11px] font-mono font-semibold shrink-0 ${getGlossaryCategoryBadgeClass(
+                        selectedGlossaryEntry.category,
+                      )}`}
+                    >
+                      {selectedGlossaryEntry.category}
+                    </span>
+                  </div>
+                  {selectedGlossaryEntry.shortLabel && (
+                    <div className="text-xs font-mono text-[var(--text-muted)]">
+                      {selectedGlossaryEntry.shortLabel}
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedGlossaryId(null)}
+                  className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)] cursor-pointer"
                 >
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="space-y-0.5">
-                        <h3 className="text-base font-bold text-[var(--text-primary)] leading-snug">
-                          {entry.term}
-                        </h3>
-                        {entry.shortLabel && (
-                          <div className="text-[11px] font-mono text-[var(--text-muted)]">
-                            {entry.shortLabel}
-                          </div>
-                        )}
-                      </div>
+                  <X className="w-3.5 h-3.5" />
+                  Clear
+                </button>
+              </div>
 
-                      <span
-                        className={`px-2.5 py-1 rounded-md text-[10px] font-mono font-semibold shrink-0 ${getGlossaryCategoryBadgeClass(
-                          entry.category,
-                        )}`}
-                      >
-                        {entry.category}
-                      </span>
-                    </div>
+              <p className="text-base text-[var(--text-secondary)] leading-relaxed">
+                {selectedGlossaryEntry.plainEnglish}
+              </p>
 
-                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                      {entry.plainEnglish}
-                    </p>
-                  </div>
+              <div className="rounded-lg callout-emerald px-4 py-3 flex items-start gap-2.5 text-sm leading-relaxed">
+                <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="text-[var(--text-primary)]">
+                  <span className="font-bold text-[var(--emerald-text)] mr-1.5">On Sunday:</span>
+                  <span>{selectedGlossaryEntry.sundayExample}</span>
+                </div>
+              </div>
+            </article>
+          )}
 
-                  <div className="rounded-lg callout-emerald px-3.5 py-2.5 flex items-start gap-2.5 text-xs leading-relaxed">
-                    <Lightbulb className="w-4 h-4 shrink-0 mt-0.5" />
-                    <div className="text-[var(--text-primary)]">
-                      <span className="font-bold text-[var(--emerald-text)] mr-1.5">On Sunday:</span>
-                      <span>{entry.sundayExample}</span>
-                    </div>
-                  </div>
-                </article>
-              ))}
+          {filteredGlossary.length > 0 ? (
+            <div className="no-print panel-card rounded-xl p-4 sm:p-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {filteredGlossary.map((entry) => {
+                  const isSelected = selectedGlossaryId === entry.id;
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedGlossaryId(entry.id)}
+                      className={`text-left px-3.5 py-2.5 rounded-lg text-sm font-medium border transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[var(--accent-cyan)]/15 border-[var(--accent-cyan)]/60 text-[var(--accent-cyan)] font-semibold'
+                          : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60'
+                      }`}
+                    >
+                      {entry.term}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <div className="panel-card rounded-xl p-8 text-center space-y-2.5">
@@ -713,6 +740,7 @@ export function BoothTools({
                 onClick={() => {
                   setGlossarySearch('');
                   setGlossaryCategory('All');
+                  setSelectedGlossaryId(null);
                 }}
                 className="text-xs font-semibold text-[var(--accent-cyan)] hover:underline"
               >
@@ -725,9 +753,8 @@ export function BoothTools({
 
       {activeTab === 'translator' && (
         <section
-          role="tabpanel"
           id="panel-translator"
-          aria-labelledby="tab-translator"
+          aria-label="Translator"
           className="panel-card print-clean rounded-xl p-4 sm:p-5 space-y-4"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -832,9 +859,8 @@ export function BoothTools({
 
       {activeTab === 'flashcards' && (
         <section
-          role="tabpanel"
           id="panel-flashcards"
-          aria-labelledby="tab-flashcards"
+          aria-label="Flashcards"
           className="space-y-4"
         >
           <div className="panel-card rounded-xl p-4 sm:p-5 space-y-4">
@@ -1044,9 +1070,8 @@ export function BoothTools({
 
       {activeTab === 'checklists' && (
         <section
-          role="tabpanel"
           id="panel-checklists"
-          aria-labelledby="tab-checklists"
+          aria-label="Checklist"
           className="space-y-4"
         >
           <div className="panel-card rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1200,7 +1225,7 @@ export function BoothTools({
                             ) : (
                               <Square className="w-4 h-4 text-[var(--text-muted)] shrink-0 mt-0.5" />
                             )}
-                            <div className="text-xs leading-snug">
+                            <div className="text-sm leading-snug">
                               <div
                                 className={
                                   checked
@@ -1210,8 +1235,8 @@ export function BoothTools({
                               >
                                 {item.text}
                               </div>
-                              {item.detail && (
-                                <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                              {item.detail && isSafetyChecklistDetail(item.detail) && (
+                                <div className="text-xs text-[var(--text-secondary)] mt-1">
                                   {item.detail}
                                 </div>
                               )}
@@ -1230,9 +1255,8 @@ export function BoothTools({
 
       {activeTab === 'mic-guide' && (
         <section
-          role="tabpanel"
           id="panel-mic-guide"
-          aria-labelledby="tab-mic-guide"
+          aria-label="Mic & EQ Guide"
           className="space-y-4"
         >
           <div className="no-print flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -1351,13 +1375,8 @@ export function BoothTools({
         </section>
       )}
 
-      {activeTab === 'cheat-sheet' && (
-        <section
-          role="tabpanel"
-          id="panel-cheat-sheet"
-          aria-labelledby="tab-cheat-sheet"
-          className="space-y-6"
-        >
+      {activeTab === 'pocket-card' && (
+        <section id="panel-pocket-card" aria-label="Pocket Card" className="space-y-6">
           <div className="panel-card print-clean rounded-xl p-4 sm:p-5 space-y-4 border-[var(--accent-cyan)]/40">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
               <div>
@@ -1486,89 +1505,113 @@ export function BoothTools({
                 </dl>
               </div>
             </div>
+
+            <div className="console-elevated rounded-lg px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
+              <span className="font-mono font-bold uppercase text-[10px] text-[var(--accent-cyan)] mr-2">
+                Our Rig
+              </span>
+              AR2412 (24×12, 48 kHz dSNAKE, Monitor port) + 8 × ME-500 + 3 × ME-1 (11 total). DX168
+              has no ME port.
+            </div>
           </div>
 
-          <div
-            className={`panel-card print-clean rounded-xl p-4 sm:p-5 space-y-3 ${
-              printingPocketCard ? 'no-print' : ''
-            }`}
-          >
+          <div className={`space-y-3 ${printingPocketCard ? 'no-print' : ''}`}>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-[var(--text-primary)]">
-                Frequency Problem-Solver Cheat Sheet
-              </h2>
+              <h2 className="text-base font-bold text-[var(--text-primary)]">Key Quick Ref</h2>
               <button
                 type="button"
-                onClick={handlePrintCheatSheetAll}
+                onClick={handlePrintFullPocketRef}
                 className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)]"
               >
                 <Printer className="w-3.5 h-3.5" />
-                Print Full Reference
+                Print Full Quick Ref
               </button>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
-                    <th className="py-2 pr-3">Range</th>
-                    <th className="py-2 pr-3">Band Name</th>
-                    <th className="py-2 pr-3">Character</th>
-                    <th className="py-2 pr-3">Problem Sign</th>
-                    <th className="py-2">Quick Fix</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {FREQUENCY_CHEAT_SHEET.map((row) => (
-                    <tr key={row.range} className="hover:bg-[var(--bg-elevated)]/50">
-                      <td className="py-2.5 pr-3 font-mono font-bold text-[var(--accent-cyan)] whitespace-nowrap">
-                        {row.range}
-                      </td>
-                      <td className="py-2.5 pr-3 font-semibold text-[var(--text-primary)] whitespace-nowrap">
-                        {row.name}
-                      </td>
-                      <td className="py-2.5 pr-3 text-[var(--text-secondary)]">{row.character}</td>
-                      <td className="py-2.5 pr-3 text-[var(--amber-text)] font-medium">
-                        {row.problemSign}
-                      </td>
-                      <td className="py-2.5 text-[var(--text-primary)]">{row.fix}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {SQ5_QUICK_REF.map((section) => (
+                <div
+                  key={section.category}
+                  className="panel-card print-clean rounded-xl p-4 space-y-3"
+                >
+                  <h3 className="text-sm font-bold text-[var(--accent-cyan)] uppercase tracking-wider font-mono">
+                    {section.category}
+                  </h3>
+                  <dl className="space-y-2.5 text-xs">
+                    {section.items.map((item) => (
+                      <div key={item.label} className="console-elevated rounded-lg p-2.5">
+                        <dt className="font-bold text-[var(--text-primary)]">{item.label}</dt>
+                        <dd className="text-[var(--text-secondary)] mt-0.5 leading-relaxed">
+                          {item.detail}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ))}
             </div>
           </div>
+        </section>
+      )}
 
-          <div
-            className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${
-              printingPocketCard ? 'no-print' : ''
-            }`}
-          >
-            {SQ5_QUICK_REF.map((section) => (
-              <div key={section.category} className="panel-card print-clean rounded-xl p-4 space-y-3">
-                <h3 className="text-sm font-bold text-[var(--accent-cyan)] uppercase tracking-wider font-mono">
-                  {section.category}
-                </h3>
-                <dl className="space-y-2.5 text-xs">
-                  {section.items.map((item) => (
-                    <div key={item.label} className="console-elevated rounded-lg p-2.5">
-                      <dt className="font-bold text-[var(--text-primary)]">{item.label}</dt>
-                      <dd className="text-[var(--text-secondary)] mt-0.5 leading-relaxed">
-                        {item.detail}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            ))}
+      {activeTab === 'cheat-sheet' && (
+        <section
+          id="panel-cheat-sheet"
+          aria-label="Frequency Table"
+          className="panel-card print-clean rounded-xl p-4 sm:p-5 space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-[var(--text-primary)]">Frequency Table</h2>
+              <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+                Quick problem-solver guide from sub rumble to air.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold console-elevated hover:border-[var(--accent-cyan)] shrink-0"
+            >
+              <Printer className="w-3.5 h-3.5 text-[var(--accent-cyan)]" />
+              Print
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono uppercase text-[10px]">
+                  <th className="py-2 pr-3">Range</th>
+                  <th className="py-2 pr-3">Band Name</th>
+                  <th className="py-2 pr-3">Character</th>
+                  <th className="py-2 pr-3">Problem Sign</th>
+                  <th className="py-2">Quick Fix</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {FREQUENCY_CHEAT_SHEET.map((row) => (
+                  <tr key={row.range} className="hover:bg-[var(--bg-elevated)]/50">
+                    <td className="py-2.5 pr-3 font-mono font-bold text-[var(--accent-cyan)] whitespace-nowrap">
+                      {row.range}
+                    </td>
+                    <td className="py-2.5 pr-3 font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                      {row.name}
+                    </td>
+                    <td className="py-2.5 pr-3 text-[var(--text-secondary)]">{row.character}</td>
+                    <td className="py-2.5 pr-3 text-[var(--amber-text)] font-medium">
+                      {row.problemSign}
+                    </td>
+                    <td className="py-2.5 text-[var(--text-primary)]">{row.fix}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
       )}
 
       {activeTab === 'patch-sheet' && (
         <section
-          role="tabpanel"
           id="panel-patch-sheet"
-          aria-labelledby="tab-patch-sheet"
+          aria-label="Patch Sheet"
           className="panel-card print-clean rounded-xl p-4 sm:p-5 space-y-4"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1737,9 +1780,8 @@ export function BoothTools({
 
       {activeTab === 'ear-lab' && (
         <section
-          role="tabpanel"
           id="panel-ear-lab"
-          aria-labelledby="tab-ear-lab"
+          aria-label="Audio Lab"
           className="space-y-4"
         >
           <div className="no-print panel-card rounded-xl px-4 py-3 flex items-center gap-3 text-xs sm:text-sm text-[var(--text-secondary)]">
@@ -1760,9 +1802,8 @@ export function BoothTools({
 
       {activeTab === 'mentor-huddles' && (
         <section
-          role="tabpanel"
           id="panel-mentor-huddles"
-          aria-labelledby="tab-mentor-huddles"
+          aria-label="15-Min Huddles"
           className="space-y-4"
         >
           <div className="no-print panel-card rounded-xl p-4 sm:p-5 space-y-4">

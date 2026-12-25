@@ -1,6 +1,5 @@
 import type {
   AppView,
-  ExperienceMode,
   FlashcardProgress,
   PatchSheetRow,
   ScenarioRating,
@@ -29,8 +28,6 @@ export const DEFAULT_PATCH_SHEET: PatchSheetRow[] = [
 export const DEFAULT_PROGRESS: UserProgress = {
   version: 1,
   theme: 'dark',
-  personaSelected: false,
-  experienceMode: 'beginner',
   beginnerLabels: true,
   lastView: 'dashboard',
   lastTrack: 'sq5',
@@ -53,8 +50,6 @@ export function cloneDefaultProgress(): UserProgress {
   return {
     version: 1,
     theme: 'dark',
-    personaSelected: false,
-    experienceMode: 'beginner',
     beginnerLabels: true,
     lastView: 'dashboard',
     lastTrack: 'sq5',
@@ -88,10 +83,6 @@ function isInputSource(value: unknown): value is SQ5InputSource {
 
 function isScenarioRating(value: unknown): value is ScenarioRating {
   return value === 'Gold' || value === 'Silver' || value === 'Needs Review';
-}
-
-function isExperienceMode(value: unknown): value is ExperienceMode {
-  return value === 'beginner' || value === 'experienced' || value === 'all';
 }
 
 function isAppView(value: unknown): value is AppView {
@@ -233,8 +224,6 @@ function validateProgress(raw: unknown): UserProgress | null {
   return {
     version: 1,
     theme: raw.theme,
-    personaSelected: typeof raw.personaSelected === 'boolean' ? raw.personaSelected : false,
-    experienceMode: isExperienceMode(raw.experienceMode) ? raw.experienceMode : 'beginner',
     beginnerLabels: typeof raw.beginnerLabels === 'boolean' ? raw.beginnerLabels : true,
     lastView: isAppView(raw.lastView) ? raw.lastView : 'dashboard',
     lastTrack: isTrackId(raw.lastTrack) ? raw.lastTrack : 'sq5',

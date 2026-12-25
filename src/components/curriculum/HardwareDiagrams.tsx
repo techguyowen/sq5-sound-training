@@ -217,7 +217,32 @@ function handleZoneKeyDown(e: KeyboardEvent<SVGGElement>, onActivate: () => void
   }
 }
 
-export function SQ5PanelsDiagram() {
+const SIMPLE_FRONT_SENTENCES: Record<string, string> = {
+  faders: '16 motorized channel faders plus 1 Master fader move automatically across pages.',
+  'chromatic-meter': 'Each strip has a red Pk clip warning and one color-changing level LED.',
+  'strip-keys': 'Stacked keys mute the mic (M), select it for top knobs (S), or cue headphones (P).',
+  encoders: 'Top-left knobs shape Preamp, HPF, Gate, Comp, and Pan for the selected channel.',
+  touchscreen: '7-inch touchscreen with 8 page keys directly below it.',
+  'touch-turn': 'Stereo bar meter, Talk button, and Touch & Turn dial sit beside the screen.',
+  'eq-geq': 'Top-right knobs control the 4-band EQ or flip a graphic EQ onto the faders.',
+  'sqdrive-phones': 'Top-right strip holds ST3 3.5 mm input, USB-A recorder, and the headphone jack.',
+  softkeys: 'Eight customizable shortcut buttons split across the lower-left and lower-right.',
+  'mix-select': 'Far-right keys pick whether faders move Main LR, an Aux mix, or FX.',
+  layers: 'Far-left keys hold quick modifiers and Layers A–F to switch fader banks.',
+};
+
+const SIMPLE_REAR_SENTENCES: Record<string, string> = {
+  'local-xlr-in': '16 balanced XLR mic/line inputs plus a dedicated Talkback jack.',
+  'stereo-in': 'ST1 and ST2 balanced 1/4-inch TRS stereo line inputs for playback gear.',
+  'local-out': '12 XLR outputs (11–12 default to Main LR) plus TRS outs A and B.',
+  'aes-ebu': 'Single AES/EBU XLR output carrying digital stereo audio.',
+  slink: 'One locking EtherCON cable connects your stagebox to the console.',
+  'usb-network': 'USB-B links a computer; RJ45 links a router for iPad control.',
+  'io-port': 'Expansion slot for optional Dante, Waves, MADI, or a second SLink card.',
+  power: 'AC inlet and power switch; run Home > Shut Down before switching off.',
+};
+
+export function SQ5PanelsDiagram({ simple = false }: { simple?: boolean } = {}) {
   const [side, setSide] = useState<PanelSide>('front');
   const [selectedFrontId, setSelectedFrontId] = useState<string>('chromatic-meter');
   const [selectedRearId, setSelectedRearId] = useState<string>('slink');
@@ -227,24 +252,36 @@ export function SQ5PanelsDiagram() {
   const setActiveId = side === 'front' ? setSelectedFrontId : setSelectedRearId;
   const activeSpot = hotspots.find((spot) => spot.id === activeId) ?? hotspots[0];
   const sortedHotspots = [...hotspots].sort((a, b) => a.number - b.number);
+  const simpleSentence =
+    side === 'front'
+      ? (SIMPLE_FRONT_SENTENCES[activeSpot.id] ?? activeSpot.plainEnglish)
+      : (SIMPLE_REAR_SENTENCES[activeSpot.id] ?? activeSpot.plainEnglish);
 
   const zoneFill = (id: string) => (activeId === id ? 'var(--cyan-bg)' : 'var(--bg-surface)');
   const zoneStroke = (id: string) => (activeId === id ? 'var(--accent-cyan)' : 'var(--border-subtle)');
   const zoneStrokeW = (id: string) => (activeId === id ? 2.4 : 1.2);
 
   return (
-    <div className="panel-card rounded-xl p-4 sm:p-5 space-y-4">
+    <div
+      className={
+        simple
+          ? 'rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3'
+          : 'panel-card rounded-xl p-4 sm:p-5 space-y-4'
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="text-xs font-mono uppercase tracking-wider text-[var(--cyan-text)]">
-            Interactive Hardware Map • Click any numbered zone
+        {!simple && (
+          <div>
+            <div className="text-xs font-mono uppercase tracking-wider text-[var(--cyan-text)]">
+              Interactive Hardware Map • Click any numbered zone
+            </div>
+            <h4 className="text-sm font-bold text-[var(--text-primary)]">
+              Allen &amp; Heath SQ-5 {side === 'front' ? 'Front Control Surface' : 'Rear I/O Panel'}
+            </h4>
           </div>
-          <h4 className="text-sm font-bold text-[var(--text-primary)]">
-            Allen &amp; Heath SQ-5 {side === 'front' ? 'Front Control Surface' : 'Rear I/O Panel'}
-          </h4>
-        </div>
+        )}
 
-        <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 no-print" role="tablist" aria-label="SQ-5 panel view">
+        <div className={`inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-0.5 no-print ${simple ? 'ml-auto' : ''}`} role="tablist" aria-label="SQ-5 panel view">
           <button
             type="button"
             role="tab"
@@ -256,7 +293,7 @@ export function SQ5PanelsDiagram() {
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Front Surface
+            Front
           </button>
           <button
             type="button"
@@ -269,16 +306,16 @@ export function SQ5PanelsDiagram() {
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Rear Panel
+            Rear
           </button>
         </div>
       </div>
 
-      <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 sm:p-3 overflow-x-auto">
+      <div className={simple ? 'rounded-lg overflow-hidden' : 'rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 sm:p-3 overflow-x-auto'}>
         {side === 'front' ? (
           <svg
             viewBox="0 0 920 464"
-            className="w-full min-w-[720px] h-auto select-none"
+            className={simple ? 'w-full h-auto select-none' : 'w-full min-w-[720px] h-auto select-none'}
             role="img"
             aria-label="Allen and Heath SQ-5 front surface interactive diagram"
           >
@@ -882,7 +919,7 @@ export function SQ5PanelsDiagram() {
         ) : (
           <svg
             viewBox="0 0 820 265"
-            className="w-full min-w-[660px] h-auto select-none"
+            className={simple ? 'w-full h-auto select-none' : 'w-full min-w-[660px] h-auto select-none'}
             role="img"
             aria-label="Allen and Heath SQ-5 rear panel interactive diagram"
           >
@@ -1094,56 +1131,67 @@ export function SQ5PanelsDiagram() {
         )}
       </div>
 
-      <div className="flex flex-wrap gap-1.5 no-print" aria-label="Quick-select hardware zones">
-        {sortedHotspots.map((spot) => {
-          const isActive = spot.id === activeSpot.id;
-          return (
-            <button
-              key={spot.id}
-              type="button"
-              onClick={() => setActiveId(spot.id)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
-                isActive
-                  ? 'bg-[var(--cyan-bg)] border-[var(--accent-cyan)] text-[var(--cyan-text)]'
-                  : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <span className="font-mono text-[10px] opacity-80">{spot.number}.</span>
-              <span>{spot.label.split('(')[0].trim()}</span>
-            </button>
-          );
-        })}
-      </div>
+      {simple ? (
+        <p className="text-sm text-[var(--text-secondary)] leading-relaxed px-1">
+          <strong className="text-[var(--text-primary)]">
+            {activeSpot.number}. {activeSpot.label.split('(')[0].trim()}:{' '}
+          </strong>
+          {simpleSentence}
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-1.5 no-print" aria-label="Quick-select hardware zones">
+            {sortedHotspots.map((spot) => {
+              const isActive = spot.id === activeSpot.id;
+              return (
+                <button
+                  key={spot.id}
+                  type="button"
+                  onClick={() => setActiveId(spot.id)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+                    isActive
+                      ? 'bg-[var(--cyan-bg)] border-[var(--accent-cyan)] text-[var(--cyan-text)]'
+                      : 'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span className="font-mono text-[10px] opacity-80">{spot.number}.</span>
+                  <span>{spot.label.split('(')[0].trim()}</span>
+                </button>
+              );
+            })}
+          </div>
 
-      <div className="console-elevated rounded-lg p-4 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold ${activeSpot.badgeClass}`}>
-              #{activeSpot.number} • {activeSpot.category}
-            </span>
-            <h5 className="text-sm font-bold text-[var(--text-primary)]">{activeSpot.label}</h5>
+          <div className="console-elevated rounded-lg p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold ${activeSpot.badgeClass}`}>
+                  #{activeSpot.number} • {activeSpot.category}
+                </span>
+                <h5 className="text-sm font-bold text-[var(--text-primary)]">{activeSpot.label}</h5>
+              </div>
+              {side === 'front' ? (
+                <Sliders className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
+              ) : (
+                <Monitor className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
+              )}
+            </div>
+            <p className="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
+              <span className="font-semibold text-[var(--cyan-text)]">Plain English: </span>
+              {activeSpot.plainEnglish}
+            </p>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              <span className="font-semibold text-[var(--text-primary)]">Technical Spec: </span>
+              {activeSpot.technical}
+            </p>
+            {activeSpot.sundayNote && (
+              <div className="callout-amber rounded-md px-3 py-2 text-xs leading-relaxed">
+                <span className="font-bold">Sunday Tip: </span>
+                {activeSpot.sundayNote}
+              </div>
+            )}
           </div>
-          {side === 'front' ? (
-            <Sliders className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
-          ) : (
-            <Monitor className="w-4 h-4 text-[var(--text-muted)]" aria-hidden="true" />
-          )}
-        </div>
-        <p className="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
-          <span className="font-semibold text-[var(--cyan-text)]">Plain English: </span>
-          {activeSpot.plainEnglish}
-        </p>
-        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-          <span className="font-semibold text-[var(--text-primary)]">Technical Spec: </span>
-          {activeSpot.technical}
-        </p>
-        {activeSpot.sundayNote && (
-          <div className="callout-amber rounded-md px-3 py-2 text-xs leading-relaxed">
-            <span className="font-bold">Sunday Tip: </span>
-            {activeSpot.sundayNote}
-          </div>
-        )}
-      </div>
+        </>
+      )}
     </div>
   );
 }

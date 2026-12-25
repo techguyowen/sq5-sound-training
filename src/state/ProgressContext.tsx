@@ -9,7 +9,6 @@ import {
 } from 'react';
 import type {
   AppView,
-  ExperienceMode,
   PatchSheetRow,
   ScenarioRating,
   TrackId,
@@ -49,7 +48,6 @@ interface ProgressContextValue {
   updatePatchRow: (channel: number, patch: Partial<Omit<PatchSheetRow, 'channel'>>) => void;
   resetPatchSheet: () => void;
   setTheme: (theme: 'dark' | 'light') => void;
-  setExperienceMode: (mode: ExperienceMode, markSelected?: boolean) => void;
   setBeginnerLabels: (enabled: boolean) => void;
   setLastLocation: (location: LastLocationPatch) => void;
   reviewFlashcard: (cardId: string, knewIt: boolean) => void;
@@ -231,14 +229,6 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     setProgress((prev) => ({ ...prev, theme }));
   }, []);
 
-  const setExperienceMode = useCallback((mode: ExperienceMode, markSelected = true) => {
-    setProgress((prev) => ({
-      ...prev,
-      experienceMode: mode,
-      personaSelected: markSelected ? true : prev.personaSelected,
-    }));
-  }, []);
-
   const setBeginnerLabels = useCallback((enabled: boolean) => {
     setProgress((prev) => ({
       ...prev,
@@ -317,7 +307,6 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       updatePatchRow,
       resetPatchSheet,
       setTheme,
-      setExperienceMode,
       setBeginnerLabels,
       setLastLocation,
       reviewFlashcard,
@@ -338,7 +327,6 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       updatePatchRow,
       resetPatchSheet,
       setTheme,
-      setExperienceMode,
       setBeginnerLabels,
       setLastLocation,
       reviewFlashcard,

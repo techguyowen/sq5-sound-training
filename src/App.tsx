@@ -32,6 +32,7 @@ const VALID_BOOTH_TABS: ReadonlySet<string> = new Set<BoothTab>([
   'checklists',
   'mentor-huddles',
   'mic-guide',
+  'pocket-card',
   'cheat-sheet',
   'patch-sheet',
 ]);

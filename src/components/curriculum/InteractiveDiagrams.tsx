@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react';
-import type { DiagramKind, SQ5HpfSlopeDb } from '../../types/domain';
+import { useCallback, useMemo, useState } from 'react';
+import type { DiagramKind, PEQBand, SQ5Channel, SQ5HpfSlopeDb } from '../../types/domain';
+import { PEQCurveSvg } from '../simulator/PEQCurveSvg';
+import { formatFreq } from '../simulator/simulatorConfig';
 import { AudioEarLab } from './AudioEarLab';
 import {
   AmmGainSharingDiagram,
@@ -35,6 +37,7 @@ export { InlineSectionVisual };
 
 interface InteractiveDiagramsProps {
   kind: DiagramKind;
+  simple?: boolean;
 }
 
 interface SignalStage {
@@ -724,7 +727,77 @@ function CompressorDiagram() {
   );
 }
 
-export function InteractiveDiagrams({ kind }: InteractiveDiagramsProps) {
+const SIMPLE_EQ_INITIAL: PEQBand[] = [
+  { label: 'LF', freqHz: 130, gainDb: -1.5, q: 1.0 },
+  { label: 'LM', freqHz: 280, gainDb: -3.5, q: 2.0 },
+  { label: 'HM', freqHz: 3200, gainDb: 2.0, q: 1.4 },
+  { label: 'HF', freqHz: 9000, gainDb: -1.0, q: 1.2 },
+];
+
+function SimpleSq5EqPreview() {
+  const [bands, setBands] = useState<PEQBand[]>(() => SIMPLE_EQ_INITIAL.map((b) => ({ ...b })));
+  const [activeBandLabel, setActiveBandLabel] = useState<PEQBand['label']>('LM');
+
+  const channel: SQ5Channel = useMemo(
+    () => ({
+      id: 'sq5-eq-simple',
+      number: 1,
+      name: 'Pastor',
+      color: 'cyan',
+      source: 'SLink',
+      socket: 1,
+      gainDb: 28,
+      pad20db: false,
+      phantom48v: false,
+      polarityInvert: false,
+      delayMs: 0,
+      ammAssigned: false,
+      assignedToLR: true,
+      hpfOn: true,
+      hpfHz: 110,
+      hpfSlopeDb: 18,
+      gateOn: false,
+      gateThresholdDb: -50,
+      compOn: false,
+      compThresholdDb: -6,
+      compRatio: 3,
+      peqOn: true,
+      peqBands: bands,
+      muted: false,
+      pafl: false,
+      faderDb: 0,
+      sends: { Aux1: -60, Aux2: -60, Aux3: -60, FX1: -60 },
+      sendPreFader: { Aux1: true, Aux2: true, Aux3: true, FX1: false },
+      dca: null,
+      muteGroup: null,
+      ganged: false,
+      stereoLinked: false,
+      nominalInputDb: -18,
+    }),
+    [bands],
+  );
+
+  const handleBandChange = useCallback((label: PEQBand['label'], patch: Partial<PEQBand>) => {
+    setActiveBandLabel(label);
+    setBands((prev) => prev.map((b) => (b.label === label ? { ...b, ...patch } : b)));
+  }, []);
+
+  const activeBand = bands.find((b) => b.label === activeBandLabel) ?? bands[1];
+  const gainText =
+    activeBand.gainDb > 0 ? `+${activeBand.gainDb.toFixed(1)}` : activeBand.gainDb.toFixed(1);
+
+  return (
+    <div className="rounded-2xl border border-[#283244] bg-[#0b1018] p-4 space-y-3 text-slate-100">
+      <PEQCurveSvg channel={channel} onBandChange={handleBandChange} heightClass="h-52" />
+      <p className="text-sm text-slate-300 leading-relaxed px-1">
+        Drag any dot to shape tone — <strong className="text-white">{activeBand.label}</strong> is
+        at {formatFreq(activeBand.freqHz)} Hz ({gainText} dB).
+      </p>
+    </div>
+  );
+}
+
+export function InteractiveDiagrams({ kind, simple = false }: InteractiveDiagramsProps) {
   switch (kind) {
     case 'signal-flow':
       return <SignalFlowDiagram />;
@@ -733,7 +806,7 @@ export function InteractiveDiagrams({ kind }: InteractiveDiagramsProps) {
     case 'compressor':
       return <CompressorDiagram />;
     case 'sq5-panels':
-      return <SQ5PanelsDiagram />;
+      return <SQ5PanelsDiagram simple={simple} />;
     case 'cables-plugs':
       return <CablesPlugsDiagram />;
     case 'sends-on-faders':
@@ -769,9 +842,9 @@ export function InteractiveDiagrams({ kind }: InteractiveDiagramsProps) {
     case 'fx-rack-budget':
       return <FxRackBudgetDiagram />;
     case 'channel-strip-anatomy':
-      return <ChannelStripAnatomyDiagram />;
+      return <ChannelStripAnatomyDiagram simple={simple} />;
     case 'panic-reset-flow':
-      return <PanicResetFlowDiagram />;
+      return <PanicResetFlowDiagram simple={simple} />;
     case 'power-commission-flow':
       return <PowerCommissionFlowDiagram />;
     case 'platform-translator-map':
@@ -781,7 +854,7 @@ export function InteractiveDiagrams({ kind }: InteractiveDiagramsProps) {
     case 'gain-stage-ladder':
       return <GainStageLadderDiagram />;
     case 'sq5-eq-screen':
-      return <SQ5EqPreview />;
+      return simple ? <SimpleSq5EqPreview /> : <SQ5EqPreview />;
     default: {
       const _exhaustive: never = kind;
       return _exhaustive;

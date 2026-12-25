@@ -3,10 +3,10 @@ import { createInitialSQ5State, sq5Reducer, type SQ5Action } from '../../state/s
 import { useProgress } from '../../state/ProgressContext';
 import { SIMULATOR_MISSIONS } from '../../data/missions';
 import type {
-  ExperienceMode,
   MissionStepGuide,
   SQ5ConsoleState,
   SQ5SendBus,
+  SimulatorGuideTarget,
 } from '../../types/domain';
 import { ChannelStripPanel } from './ChannelStripPanel';
 import { FaderBank } from './FaderBank';
@@ -37,13 +37,80 @@ function resolveMissionId(candidate?: string | null): string | null {
   return SIMULATOR_MISSIONS.some((m) => m.id === candidate) ? candidate : null;
 }
 
-function resolveInitialMissionId(
-  initialMissionId: string | null | undefined,
-  experienceMode: ExperienceMode,
-): string | null {
+type LabPanel = 'faders' | 'strip' | 'screen' | 'eq';
+
+function panelFor(target: SimulatorGuideTarget): LabPanel {
+  if (target === 'strip-peq' || target === 'mix-fx1') return 'eq';
+  if (target.startsWith('strip-') || target === 'channel-strip' || target === 'softkeys') return 'strip';
+  if (/^(screen-tabs|io-|routing-|setup-|scenes-|fx-|meters-)/.test(target)) return 'screen';
+  return 'faders';
+}
+
+interface StepFocusConfig {
+  panel: LabPanel;
+  channelIds?: readonly string[];
+  showDcas?: boolean;
+  showFx1?: boolean;
+  showCompanionScreen?: boolean;
+  showCompanionFaders?: boolean;
+  showRightSoftKeys?: boolean;
+  showCh12Mute?: boolean;
+  showCh9Mute?: boolean;
+}
+
+function getStepFocusConfig(
+  missionId: string | null,
+  stepId: string | null,
+  target: SimulatorGuideTarget | null,
+): StepFocusConfig {
+  const basePanel = target ? panelFor(target) : 'faders';
+
+  if (missionId === 'lab-basic-sermon-media') {
+    if (stepId === 'sermon-unmute-pastor') {
+      return { panel: 'faders', channelIds: ['ch1', 'ch6'] };
+    }
+    if (stepId === 'sermon-open-media') {
+      return { panel: 'strip', showRightSoftKeys: true, showCh12Mute: true };
+    }
+  }
+  if (missionId === 'lab-iem-sends-on-faders') {
+    if (stepId === 'iem-raise-sends') {
+      return { panel: 'faders', channelIds: ['ch3', 'ch5', 'ch6'] };
+    }
+    if (stepId === 'iem-prefader-and-master') {
+      return { panel: 'screen', showCompanionFaders: true, channelIds: ['ch3'] };
+    }
+  }
+  if (missionId === 'lab-livestream-bus-output' && stepId === 'ls-raise-sends') {
+    return {
+      panel: 'faders',
+      channelIds: ['ch1', 'ch3', 'ch4', 'ch5', 'ch6', 'ch7', 'ch8', 'ch9', 'ch10', 'ch11'],
+    };
+  }
+  if (missionId === 'lab-dca-mutegroup-softkey' && stepId === 'dca-ride-fader') {
+    return { panel: 'faders', showDcas: true };
+  }
+  if (missionId === 'lab-pro-dual-sq-tieline' && stepId === 'pro1-gain-and-unmute') {
+    return { panel: 'strip', showCh9Mute: true };
+  }
+  if (missionId === 'lab-pro-rescue-botched' && stepId === 'pro4-panic-reset') {
+    return { panel: 'faders', showCompanionScreen: true };
+  }
+  if (missionId === 'puzzle-silent-livestream' && stepId === 'diag-ls-sends') {
+    return { panel: 'faders', channelIds: ['ch1', 'ch3'] };
+  }
+  if (target === 'softkeys') {
+    return { panel: 'strip', showRightSoftKeys: true };
+  }
+
+  return { panel: basePanel, showFx1: target === 'mix-fx1' };
+}
+
+function resolveInitialMissionId(initialMissionId: string | null | undefined): string | null {
+  if (initialMissionId === null) return null;
   const explicit = resolveMissionId(initialMissionId);
   if (explicit) return explicit;
-  return experienceMode === 'experienced' ? null : DEFAULT_BEGINNER_MISSION_ID;
+  return initialMissionId === undefined ? DEFAULT_BEGINNER_MISSION_ID : null;
 }
 
 function buildMissionState(missionId: string | null): SQ5ConsoleState {
@@ -61,7 +128,7 @@ export function SQ5Simulator({
   const groupedMissions = useMemo(() => buildGroupedMissions(SIMULATOR_MISSIONS), []);
 
   const [activeMissionId, setActiveMissionId] = useState<string | null>(() =>
-    resolveInitialMissionId(initialMissionId, progress.experienceMode),
+    resolveInitialMissionId(initialMissionId),
   );
   const [state, dispatch] = useReducer(sq5Reducer, activeMissionId, buildMissionState);
   const [missionExpanded, setMissionExpanded] = useState(false);
@@ -124,20 +191,22 @@ export function SQ5Simulator({
     dispatch({ type: 'LOAD_STATE', state: buildMissionState(missionId) });
   };
 
+  const prevInitialMissionIdRef = useRef<string | null | undefined>(initialMissionId);
+
   useEffect(() => {
-    const validId = resolveMissionId(initialMissionId);
-    if (validId) {
-      setActiveMissionId(validId);
-      setShowHints(false);
-      setMissionExpanded(false);
-      setPanicResetConfirmed(false);
-      setIoSubTab('inputs');
-      setUtilityFocus(false);
-      setLatchedSafeSteps([]);
-      dismissCoachToast();
-      prevStepRef.current = { missionId: validId, stepId: null };
-      dispatch({ type: 'LOAD_STATE', state: buildMissionState(validId) });
-    }
+    if (prevInitialMissionIdRef.current === initialMissionId) return;
+    prevInitialMissionIdRef.current = initialMissionId;
+    const nextId = resolveInitialMissionId(initialMissionId);
+    setActiveMissionId(nextId);
+    setShowHints(false);
+    setMissionExpanded(false);
+    setPanicResetConfirmed(false);
+    setIoSubTab('inputs');
+    setUtilityFocus(false);
+    setLatchedSafeSteps([]);
+    dismissCoachToast();
+    prevStepRef.current = { missionId: nextId, stepId: null };
+    dispatch({ type: 'LOAD_STATE', state: buildMissionState(nextId) });
   }, [initialMissionId, dismissCoachToast]);
 
   const activeMission = useMemo(
@@ -159,10 +228,19 @@ export function SQ5Simulator({
   const activeStepIndex = stepResults.findIndex((r) => !r.done);
   const activeStep = activeStepIndex >= 0 ? stepResults[activeStepIndex].step : null;
   const activeStepNumber = activeStepIndex >= 0 ? activeStepIndex + 1 : 0;
-  const activeGuide: MissionStepGuide | null =
-    progress.guidedMode && activeMission ? activeStep?.guide ?? null : null;
+  const stepGuide: MissionStepGuide | null = activeMission ? activeStep?.guide ?? null : null;
+  const activeGuide: MissionStepGuide | null = progress.guidedMode ? stepGuide : null;
   const allStepsDone =
     activeMission !== null && stepResults.length > 0 && completedStepsCount === stepResults.length;
+  const stepFocus = useMemo(
+    () =>
+      getStepFocusConfig(
+        activeMissionId,
+        activeStep?.id ?? null,
+        stepGuide?.target ?? null,
+      ),
+    [activeMissionId, activeStep?.id, stepGuide?.target],
+  );
 
   useEffect(() => {
     if (activeMission && allStepsDone) {
@@ -399,8 +477,135 @@ export function SQ5Simulator({
     setPanicResetConfirmed(true);
   };
 
+  const renderFocusedStripTargetBar = () => {
+    const targetChId = stepGuide?.channelId;
+    if (!targetChId || state.selectedChannelId === targetChId) return null;
+    const targetCh = state.channels[targetChId];
+    if (!targetCh) return null;
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-500/10 border border-amber-400/45 px-3.5 py-2 text-xs">
+        <span className="text-[var(--text-primary)]">
+          Showing <strong>Ch {selectedCh.number} ({selectedCh.name})</strong> — this step edits{' '}
+          <strong>Ch {targetCh.number} ({targetCh.name})</strong>.
+        </span>
+        <button
+          type="button"
+          onClick={() => dispatch({ type: 'SELECT_CHANNEL', channelId: targetCh.id })}
+          className="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-bold hover:brightness-110 cursor-pointer"
+        >
+          Select Ch {targetCh.number}
+        </button>
+      </div>
+    );
+  };
+
+  const renderFocusedExtras = () => {
+    if (!stepFocus.showRightSoftKeys && !stepFocus.showCh12Mute && !stepFocus.showCh9Mute) {
+      return null;
+    }
+    const rightSoftKeys = state.softKeys.filter((sk) => sk.id === 7 || sk.id === 8);
+    const ch12 = state.channels.ch12;
+    const ch9 = state.channels.ch9;
+
+    return (
+      <div className="rounded-xl bg-[#131926] border border-[#263042] p-3.5 space-y-3 text-slate-100">
+        {stepFocus.showRightSoftKeys && (
+          <div className="space-y-2">
+            <div className="text-xs font-mono font-bold uppercase tracking-wider text-slate-300">
+              SoftKeys 7–8
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {rightSoftKeys.map((sk) => {
+                const isMute = sk.action.startsWith('mute-group-');
+                const activeStyle = isMute
+                  ? 'bg-rose-600 border-rose-400 text-white shadow-[0_0_10px_rgba(239,68,68,0.5)]'
+                  : 'bg-cyan-500 border-cyan-300 text-slate-950 shadow-[0_0_10px_rgba(6,182,212,0.45)]';
+                return (
+                  <button
+                    key={sk.id}
+                    type="button"
+                    aria-pressed={sk.active}
+                    aria-label={`SoftKey ${sk.id}: ${sk.label}`}
+                    onClick={() =>
+                      dispatch({ type: 'TRIGGER_SOFTKEY', softKeyId: sk.id, timestampMs: Date.now() })
+                    }
+                    className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                      sk.active
+                        ? activeStyle
+                        : 'bg-[#1d2536] border-slate-700 text-slate-200 hover:border-slate-500'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-xs font-mono font-bold opacity-90">
+                      <span>SK{sk.id}</span>
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          sk.active ? 'bg-white' : 'bg-slate-600'
+                        }`}
+                      />
+                    </div>
+                    <div className="text-sm font-bold mt-1">{sk.label}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {stepFocus.showCh12Mute && ch12 && (
+          <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-mono text-slate-400">CH {ch12.number}</div>
+              <div className="text-sm font-bold text-white">{ch12.name}</div>
+            </div>
+            <button
+              type="button"
+              aria-pressed={ch12.muted}
+              aria-label={`Toggle Mute for Ch ${ch12.number} (${ch12.name})`}
+              onClick={() => dispatch({ type: 'TOGGLE_MUTE', channelId: ch12.id })}
+              className={`px-4 py-2 rounded-lg text-xs font-mono font-black border transition-all cursor-pointer ${
+                ch12.muted
+                  ? 'bg-rose-600 border-rose-400 text-white shadow-[0_0_10px_rgba(239,68,68,0.55)]'
+                  : 'bg-[#1d2536] border-slate-700 text-slate-200 hover:border-slate-500'
+              }`}
+            >
+              {ch12.muted ? 'MUTED' : 'MUTE'}
+            </button>
+          </div>
+        )}
+
+        {stepFocus.showCh9Mute && ch9 && (
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-mono text-slate-400">CH {ch9.number}</div>
+              <div className="text-sm font-bold text-white">{ch9.name}</div>
+            </div>
+            <button
+              type="button"
+              aria-pressed={ch9.muted}
+              aria-label={`Toggle Mute for Ch ${ch9.number} (${ch9.name})`}
+              onClick={() => dispatch({ type: 'TOGGLE_MUTE', channelId: ch9.id })}
+              className={`px-4 py-2 rounded-lg text-xs font-mono font-black border transition-all cursor-pointer ${
+                ch9.muted
+                  ? 'bg-rose-600 border-rose-400 text-white shadow-[0_0_10px_rgba(239,68,68,0.55)]'
+                  : 'bg-[#1d2536] border-slate-700 text-slate-200 hover:border-slate-500'
+              }`}
+            >
+              {ch9.muted ? 'MUTED' : 'MUTE'}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const focusedChannelIds =
+    stepFocus.channelIds ?? [stepGuide?.channelId ?? selectedCh.id];
+  const focusedNeedsLayerBar =
+    stepGuide?.target === 'layer-bar' ||
+    focusedChannelIds.some((id) => !state.layerChannels[state.activeLayer].includes(id));
+
   return (
-    <div className="space-y-2">
+    <div className={activeMission ? 'space-y-4' : 'space-y-2'}>
       <div className="print-only hidden rounded-lg border border-slate-500 p-3 text-xs text-slate-800">
         Interactive Allen &amp; Heath SQ-5 Simulator controls are hidden in print view. Active mission:{' '}
         <strong>{activeMission ? activeMission.title : 'Free-Play Sandbox'}</strong>.
@@ -444,98 +649,222 @@ export function SQ5Simulator({
         onReturnToLesson={onReturnToLesson}
       />
 
-      <section
-        aria-label="Allen & Heath SQ-5 Console Surface"
-        className="no-print rounded-2xl bg-gradient-to-b from-[#111620] to-[#0a0d14] border border-[#2a3446] text-slate-100 p-2.5 sm:p-3 shadow-2xl space-y-2.5"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1 border-b border-slate-800/80">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black tracking-[0.2em] uppercase text-slate-300">
-              ALLEN&amp;HEATH
-            </span>
-            <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/35 text-[10px] font-mono font-bold text-cyan-300">
-              SQ-5
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-slate-500">
-            {tourOpen && (
-              <TourHotspotBadge
-                zone={9}
-                activeZone={activeTourZone}
-                onSelect={handleSelectTourZone}
-                label="3-Sec Panic Reset"
-              />
-            )}
-            <span
-              className={`px-1.5 py-0.5 rounded border ${
-                isAtHomeBase
-                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300/90'
-                  : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-              }`}
-            >
-              {isAtHomeBase
-                ? 'Layer A · LR · Processing'
-                : `Layer ${state.activeLayer} · ${activeMixMeta.label} · ${state.activeScreen}`}
-            </span>
-            <span className="hidden sm:inline-flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
-              96kHz · {state.busConfig.auxCount}A/{state.busConfig.groupCount}G
-            </span>
-          </div>
-        </div>
+      {activeMission && !allStepsDone && (
+        <section
+          aria-label="Focused SQ-5 Exercise Controls"
+          className="no-print space-y-4"
+        >
+          {stepFocus.panel === 'faders' && (
+            <FaderBank
+              state={state}
+              dispatch={guidedDispatch}
+              selectedCh={selectedCh}
+              activeSendBus={activeSendBus}
+              isSendsOnFaders={isSendsOnFaders}
+              beginnerLabels={false}
+              tourOpen={false}
+              activeTourZone={activeTourZone}
+              onSelectTourZone={handleSelectTourZone}
+              activeGuide={activeGuide}
+              focusedLabMode
+              focusedChannelIds={focusedChannelIds}
+              forceLayerBar={focusedNeedsLayerBar}
+              showDcasInFocused={stepFocus.showDcas}
+              showFx1InFocused={stepFocus.showFx1}
+            />
+          )}
 
-        <div className="grid grid-cols-1 xl:grid-cols-[264px_minmax(0,1fr)_256px] gap-2 items-stretch">
-          <ChannelStripPanel
+          {stepFocus.panel === 'strip' && (() => {
+            const extras = renderFocusedExtras();
+            return (
+              <div className={`${extras ? 'max-w-3xl' : 'max-w-lg'} mx-auto space-y-3`}>
+                {renderFocusedStripTargetBar()}
+                <div className={extras ? 'grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_240px] gap-4 items-start' : ''}>
+                  <ChannelStripPanel
+                    state={state}
+                    dispatch={guidedDispatch}
+                    selectedCh={selectedCh}
+                    beginnerLabels={false}
+                    tourOpen={false}
+                    activeTourZone={activeTourZone}
+                    onSelectTourZone={handleSelectTourZone}
+                    activeGuide={activeGuide}
+                  />
+                  {extras}
+                </div>
+              </div>
+            );
+          })()}
+
+          {stepFocus.panel === 'screen' && (
+            <div className="max-w-4xl mx-auto space-y-3">
+              <TouchscreenPanel
+                state={state}
+                dispatch={guidedDispatch}
+                selectedCh={selectedCh}
+                isSendsOnFaders={isSendsOnFaders}
+                tourOpen={false}
+                activeTourZone={activeTourZone}
+                onSelectTourZone={handleSelectTourZone}
+                activeGuide={activeGuide}
+                ioSubTab={ioSubTab}
+                onIoSubTabChange={setIoSubTab}
+                missionId={activeMissionId}
+                utilityFocus={utilityFocus}
+                onUtilityFocusChange={setUtilityFocus}
+              />
+            </div>
+          )}
+
+          {stepFocus.panel === 'eq' && (
+            <div className="max-w-md mx-auto space-y-3">
+              {renderFocusedStripTargetBar()}
+              <EqAndExtrasPanel
+                state={state}
+                dispatch={guidedDispatch}
+                selectedCh={selectedCh}
+                tourOpen={false}
+                activeTourZone={activeTourZone}
+                onSelectTourZone={handleSelectTourZone}
+                activeGuide={activeGuide}
+              />
+            </div>
+          )}
+
+          {stepFocus.showCompanionScreen && (
+            <div className="max-w-4xl mx-auto">
+              <TouchscreenPanel
+                state={state}
+                dispatch={guidedDispatch}
+                selectedCh={selectedCh}
+                isSendsOnFaders={isSendsOnFaders}
+                tourOpen={false}
+                activeTourZone={activeTourZone}
+                onSelectTourZone={handleSelectTourZone}
+                activeGuide={activeGuide}
+                ioSubTab={ioSubTab}
+                onIoSubTabChange={setIoSubTab}
+                missionId={activeMissionId}
+                utilityFocus={utilityFocus}
+                onUtilityFocusChange={setUtilityFocus}
+              />
+            </div>
+          )}
+
+          {stepFocus.showCompanionFaders && (
+            <FaderBank
+              state={state}
+              dispatch={guidedDispatch}
+              selectedCh={selectedCh}
+              activeSendBus={activeSendBus}
+              isSendsOnFaders={isSendsOnFaders}
+              beginnerLabels={false}
+              tourOpen={false}
+              activeTourZone={activeTourZone}
+              onSelectTourZone={handleSelectTourZone}
+              activeGuide={activeGuide}
+              focusedLabMode
+              focusedChannelIds={focusedChannelIds}
+              forceLayerBar={focusedNeedsLayerBar}
+            />
+          )}
+        </section>
+      )}
+
+      {!activeMission && (
+        <section
+          aria-label="Allen & Heath SQ-5 Console Surface"
+          className="no-print rounded-2xl bg-gradient-to-b from-[#111620] to-[#0a0d14] border border-[#2a3446] text-slate-100 p-2.5 sm:p-3 shadow-2xl space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1 border-b border-slate-800/80">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-black tracking-[0.2em] uppercase text-slate-300">
+                ALLEN&amp;HEATH
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/35 text-[10px] font-mono font-bold text-cyan-300">
+                SQ-5
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-slate-500">
+              {tourOpen && (
+                <TourHotspotBadge
+                  zone={9}
+                  activeZone={activeTourZone}
+                  onSelect={handleSelectTourZone}
+                  label="3-Sec Panic Reset"
+                />
+              )}
+              <span
+                className={`px-1.5 py-0.5 rounded border ${
+                  isAtHomeBase
+                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300/90'
+                    : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                }`}
+              >
+                {isAtHomeBase
+                  ? 'Layer A · LR · Processing'
+                  : `Layer ${state.activeLayer} · ${activeMixMeta.label} · ${state.activeScreen}`}
+              </span>
+              <span className="hidden sm:inline-flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400/80" />
+                96kHz · {state.busConfig.auxCount}A/{state.busConfig.groupCount}G
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-[264px_minmax(0,1fr)_256px] gap-2 items-stretch">
+            <ChannelStripPanel
+              state={state}
+              dispatch={guidedDispatch}
+              selectedCh={selectedCh}
+              beginnerLabels={progress.beginnerLabels}
+              tourOpen={tourOpen}
+              activeTourZone={activeTourZone}
+              onSelectTourZone={handleSelectTourZone}
+              activeGuide={activeGuide}
+            />
+
+            <TouchscreenPanel
+              state={state}
+              dispatch={guidedDispatch}
+              selectedCh={selectedCh}
+              isSendsOnFaders={isSendsOnFaders}
+              tourOpen={tourOpen}
+              activeTourZone={activeTourZone}
+              onSelectTourZone={handleSelectTourZone}
+              activeGuide={activeGuide}
+              ioSubTab={ioSubTab}
+              onIoSubTabChange={setIoSubTab}
+              missionId={activeMissionId}
+              utilityFocus={utilityFocus}
+              onUtilityFocusChange={setUtilityFocus}
+            />
+
+            <EqAndExtrasPanel
+              state={state}
+              dispatch={guidedDispatch}
+              selectedCh={selectedCh}
+              tourOpen={tourOpen}
+              activeTourZone={activeTourZone}
+              onSelectTourZone={handleSelectTourZone}
+              activeGuide={activeGuide}
+            />
+          </div>
+
+          <FaderBank
             state={state}
             dispatch={guidedDispatch}
             selectedCh={selectedCh}
+            activeSendBus={activeSendBus}
+            isSendsOnFaders={isSendsOnFaders}
             beginnerLabels={progress.beginnerLabels}
             tourOpen={tourOpen}
             activeTourZone={activeTourZone}
             onSelectTourZone={handleSelectTourZone}
             activeGuide={activeGuide}
           />
-
-          <TouchscreenPanel
-            state={state}
-            dispatch={guidedDispatch}
-            selectedCh={selectedCh}
-            isSendsOnFaders={isSendsOnFaders}
-            tourOpen={tourOpen}
-            activeTourZone={activeTourZone}
-            onSelectTourZone={handleSelectTourZone}
-            activeGuide={activeGuide}
-            ioSubTab={ioSubTab}
-            onIoSubTabChange={setIoSubTab}
-            missionId={activeMissionId}
-            utilityFocus={utilityFocus}
-            onUtilityFocusChange={setUtilityFocus}
-          />
-
-          <EqAndExtrasPanel
-            state={state}
-            dispatch={guidedDispatch}
-            selectedCh={selectedCh}
-            tourOpen={tourOpen}
-            activeTourZone={activeTourZone}
-            onSelectTourZone={handleSelectTourZone}
-            activeGuide={activeGuide}
-          />
-        </div>
-
-        <FaderBank
-          state={state}
-          dispatch={guidedDispatch}
-          selectedCh={selectedCh}
-          activeSendBus={activeSendBus}
-          isSendsOnFaders={isSendsOnFaders}
-          beginnerLabels={progress.beginnerLabels}
-          tourOpen={tourOpen}
-          activeTourZone={activeTourZone}
-          onSelectTourZone={handleSelectTourZone}
-          activeGuide={activeGuide}
-        />
-      </section>
+        </section>
+      )}
     </div>
   );
 }

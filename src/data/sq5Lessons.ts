@@ -15,7 +15,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Plain-English tour of how a digital mixer shares one screen across 48 channels, what plugs into the back, and how to power up and get your first microphone live safely.',
     estimatedMinutes: 8,
     tags: ['First Day', 'Digital Mixer Basics', 'Motorized Faders', 'Power Sequence', 'First Sound'],
-    personas: ['beginner'],
     summaryCard: {
       title: '5-Minute Quick Card',
       points: [
@@ -207,7 +206,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Learn every button, LED, and label on a single SQ-5 channel strip so you never hit the wrong button during a live service.',
     estimatedMinutes: 8,
     tags: ['Channel Strip', 'Scribble Strip', 'Mute vs Sel', 'PAFL', 'Unity 0 Line'],
-    personas: ['beginner'],
     summaryCard: {
       title: '5-Minute Quick Card',
       points: [
@@ -367,7 +365,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Solve the two classic scares on your first Sunday: "Where did my channels go?" and "Why did all the faders jump to weird heights?"',
     estimatedMinutes: 9,
     tags: ['Layers A-F', 'LR vs Aux', 'Sends on Faders', 'Panic Reset', 'Home Base'],
-    personas: ['beginner'],
     summaryCard: {
       title: '5-Minute Quick Card',
       points: [
@@ -522,7 +519,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Use the 7-inch touchscreen with confidence and master Gain, High-Pass Filter (HPF), and 4-band PEQ to fix quiet, boomy, or muffled microphones.',
     estimatedMinutes: 10,
     tags: ['Touch & Turn', 'Preamp Gain', 'HPF', 'PEQ', 'Clear Voice'],
-    personas: ['beginner'],
     summaryCard: {
       title: '5-Minute Quick Card',
       points: [
@@ -686,7 +682,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Design volunteer-proof custom fader layers across the 16+1 surface, standardize scribble-strip colors, and build muscle memory on the upper-left Preamp/Dynamics and upper-right EQ encoders.',
     estimatedMinutes: 12,
     tags: ['Surface', 'Layers A-F', 'Strip Assign', 'Channel Strip', 'PAFL'],
-    personas: ['beginner', 'experienced'],
     diagram: 'layer-strip-map',
     diagramTip:
       'Click through Layers A–F to inspect how inputs, DCAs, FX Returns, and Masters fit onto the 16 physical strips, then click any slot to check its canonical color family.',
@@ -858,7 +853,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Trace every sample through the 96kHz FPGA core (<0.7ms latency) and master official SQ-5 Aux and Global Direct Out tap points so FOH moves never sabotage IEMs or streams.',
     estimatedMinutes: 13,
     tags: ['Signal Flow', '96kHz', 'XCVI', 'Tap Points', 'Latency'],
-    personas: ['beginner', 'experienced'],
     diagram: 'signal-flow',
     diagramTip:
       'Click each block left-to-right from Input Socket to Output Patch—focusing on Preamp, 4-Band PEQ, Compressor, and Fader & Pan—to trace where Pre- and Post-Fader taps branch off.',
@@ -1043,7 +1037,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Master decoupled 1×1 patching, SLink 128×128 protocol ceilings, DX168 + ME-1 warnings, EtherCON hygiene, Tie Lines (including post-ADC preamp behavior), and double-patching.',
     estimatedMinutes: 14,
     tags: ['I/O Matrix', 'SLink', 'DX168', 'AR2412', 'Tie Lines', 'Double Patch'],
-    personas: ['experienced'],
     diagram: 'slink-topology',
     diagramTip:
       'Click between stagebox setups (our AR2412 at 48 kHz dSNAKE vs. DX168 at 96 kHz DX) to compare sample rates, EtherCON STP cabling, and why only AR/AB boxes include an ME Monitor port.',
@@ -1193,7 +1186,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Separate Audio Groups from DCAs, deploy the canonical 5-DCA / 4-Mute-Group / 8-SoftKey layout matching the SQ-5 Simulator, and read short vs. long Mute LED flashes.',
     estimatedMinutes: 13,
     tags: ['DCAs', 'Audio Groups', 'Mute Groups', 'SoftKeys', 'Soft Controls'],
-    personas: ['beginner', 'experienced'],
     diagram: 'bus-dca-map',
     diagramTip:
       'Click between Auxes, Audio Groups, Matrices, DCAs, and Mute Groups to compare which buses actually sum audio (needing LR unassign on Groups) versus remote level and mute control.',
@@ -1355,7 +1347,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Build stereo IEM mixes via Sends-on-Faders, respect the 8-connection combined SQ-MixPad + SQ4You ceiling, and integrate ME-1/ME-500 safely without DX168 mistakes.',
     estimatedMinutes: 14,
     tags: ['IEMs', 'SQ4You', 'SQ-MixPad', 'ME-1', 'ME-500', 'Sends-on-Faders'],
-    personas: ['beginner', 'experienced'],
     diagram: 'sends-on-faders',
     diagramTip:
       'Click Aux 1 (Blue · Singer IEMs) to see how Pre-Fader sends build an independent earpiece balance, then click back to LR to confirm the sanctuary faders stayed put.',
@@ -1520,7 +1511,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Use 4 FX Send buses across 8 stereo FX engines and 8 dedicated stereo FX Returns, build a clean 4-Scene Sunday flow, and protect mixes with SQ-5\'s 3-tier Scene protection.',
     estimatedMinutes: 14,
     tags: ['RackExtra FX', '8 FX Returns', 'Scenes', 'Global Filter', 'Recall Filter', 'Channel Safes'],
-    personas: ['beginner', 'experienced'],
     diagram: 'scene-protection',
     diagramTip:
       'Toggle through Global Filter, Recall Filter, and Channel Safes and trigger a sample Scene recall to see which parameters stay locked versus updating live.',
@@ -1682,7 +1672,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Lead-tech commissioning guide: update firmware via Utility > USB Utility > Firmware Update (V1.5+ SQ-Drive note), zero a base show, configure static IP Wi-Fi, note the lack of an RTC, and lock Bus Config.',
     estimatedMinutes: 14,
     tags: ['Commissioning', 'Firmware', 'Bus Config', 'Networking', 'Base Show'],
-    personas: ['experienced'],
     diagram: 'power-commission-flow',
     diagramTip:
       'Toggle between the Morning Power-ON, Afternoon Power-OFF, and Day-1 Commissioning tabs to walk through safe power order, firmware setup, and clean show defaults.',
@@ -1841,7 +1830,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Build a Post-Fader Broadcast Aux with room mics and offsets, apply SQ-5\'s true +16/+17 dB sample-peak limiter threshold (NOT -2 dB!), and hit -14 LUFS into OBS.',
     estimatedMinutes: 15,
     tags: ['Livestream', 'OBS', 'Broadcast Aux', 'Threshold Scale', 'Room Mics', 'LUFS'],
-    personas: ['experienced'],
     diagram: 'broadcast-chain',
     diagramTip:
       'Click each block from Post-Fader Aux 3 and Room Mics through USB-B to OBS to inspect tap points, lip-sync delay, and the -14 LUFS / -1.0 dBTP broadcast target.',
@@ -2002,7 +1990,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Tame multi-mic Q&A panels with SQ-5\'s selectable 2×24-ch OR 1×48-ch D-Classic Automixer under Utility > AMM — knowing it sits post-delay/pre-fader and excludes stereo channels.',
     estimatedMinutes: 11,
     tags: ['AMM', 'Automixer', 'D-Classic', 'Utility > AMM', 'Panels'],
-    personas: ['experienced'],
     diagram: 'amm-gain-sharing',
     diagramTip:
       'Toggle multiple speaking mics ON and drag their talk levels to watch D-Classic gain sharing keep total output steady—and see why singing vocals stay outside AMM.',
@@ -2147,7 +2134,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Capture reliable FAT32 SQ-Drive backups (16 tracks @ 96kHz / 32 @ 48kHz), run 32×32 USB-B multitracks (96kHz or 48kHz), and toggle Live vs. Virtual Soundcheck in two taps.',
     estimatedMinutes: 15,
     tags: ['SQ-Drive', 'USB-B', 'Virtual Soundcheck', 'Multitrack', 'Patch Library'],
-    personas: ['experienced'],
     diagram: 'vsc-switch',
     diagramTip:
       'Toggle between Sunday Live (Local 1/2/15 + SLink 1–9) and Virtual Soundcheck (USB-B Playback) — keeping USB-B active on Sunday if your church streams OBS over USB-B, or restoring SQ-Drive only if streaming via analog/Dante outputs.',
@@ -2305,7 +2291,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Platform-by-platform mental-model map translating Behringer X32/M32, Allen & Heath Qu, Yamaha TF/QL/CL, and analog console habits onto the SQ-5.',
     estimatedMinutes: 13,
     tags: ['Transition', 'X32/M32', 'Qu', 'Yamaha', 'Analog', 'Mental Model'],
-    personas: ['experienced'],
     diagram: 'platform-translator-map',
     diagramTip:
       'Pick your previous console (X32/M32, Qu, Yamaha, or Analog) to translate familiar routing, layers, metering, and scene muscle memory onto the SQ-5.',
@@ -2440,7 +2425,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Cut soundcheck time in half with physical modifier combos, DCA Spill, GEQ Fader Flip + Chromatic Meter RTA, Input Stereo vs. Ganging, and Library/Show USB migration.',
     estimatedMinutes: 13,
     tags: ['Workflow', 'Copy/Paste', 'DCA Spill', 'GEQ Fader Flip', 'Input Stereo', 'Ganging', 'Library'],
-    personas: ['experienced'],
     diagram: 'workflow-speed',
     diagramTip:
       'Click each speed workflow—Copy/Paste, Reset, Assign, DCA Spill, GEQ Fader Flip, and Ganging—to compare the exact button combo and what stays independent per strip.',
@@ -2580,7 +2564,6 @@ export const SQ5_LESSONS: Lesson[] = [
       'Separate stock vs. free-with-registration vs. paid DEEP add-ons, budget 8 stereo FX racks (Racks 5–8 have no dedicated sends), spec expansion cards (M-SQ-SLINK 128×128 vs. 64×64), and configure Companion/MIDI + Home > Lock.',
     estimatedMinutes: 15,
     tags: ['DEEP Processing', 'FX Budget', 'Dante', 'Waves', 'MADI', 'DX Hub', 'Companion', 'MIDI'],
-    personas: ['experienced'],
     diagram: 'fx-rack-budget',
     diagramTip:
       'Switch between Mix→Return sends and Insert processors across RackExtra Racks 1–8 to plan your 4 FX Sends, 8 stereo FX engines, and DEEP Add-on budget.',

@@ -2,8 +2,6 @@ export type AppView = 'dashboard' | 'curriculum' | 'simulator' | 'drills' | 'too
 
 export type TrackId = 'sq5' | 'fundamentals';
 
-export type ExperienceMode = 'beginner' | 'experienced' | 'all';
-
 export type DiagramKind =
   | 'signal-flow'
   | 'eq-bands'
@@ -105,7 +103,6 @@ export interface Lesson {
   subtitle: string;
   estimatedMinutes: number;
   tags: string[];
-  personas?: Exclude<ExperienceMode, 'all'>[];
   summaryCard?: LessonSummaryCard;
   learningObjectives: string[];
   relatedMissionId?: string;
@@ -487,8 +484,6 @@ export interface FlashcardProgress {
 export interface UserProgress {
   version: 1;
   theme: 'dark' | 'light';
-  personaSelected: boolean;
-  experienceMode: ExperienceMode;
   beginnerLabels: boolean;
   lastView: AppView;
   lastTrack: TrackId;

@@ -14,22 +14,16 @@ import {
   Headphones,
   HelpCircle,
   Lightbulb,
-  List,
   Monitor,
   MousePointerClick,
-  PanelLeft,
-  PanelLeftClose,
-  PanelLeftOpen,
   Pause,
   Play,
   Printer,
   RotateCcw,
   Search,
   Sliders,
-  SlidersHorizontal,
   Sparkles,
   Square,
-  Target,
   X,
 } from 'lucide-react';
 import type { Lesson, LessonLevel, TrackId } from '../../types/domain';
@@ -81,14 +75,6 @@ interface TermRule {
   def: InlineTermDef;
 }
 
-const LEVEL_FILTERS: (LessonLevel | 'All')[] = [
-  'All',
-  'Absolute Basics',
-  'Foundations',
-  'Core Operator',
-  'Technical Deep Dive',
-];
-
 function getCourseSectionLabel(track: TrackId, order: number): string {
   if (track === 'sq5') {
     if (order <= 4) return 'Getting Started';
@@ -103,7 +89,7 @@ function getCourseSectionLabel(track: TrackId, order: number): string {
   return 'Acoustics & Fixes';
 }
 
-type LessonTab = 'lesson' | 'visual' | 'quiz' | 'overview';
+type LessonViewMode = 'landing' | 'full' | 'index';
 
 function findGlossary(id: string): InlineTermDef | null {
   const found = GLOSSARY_ENTRIES.find((g) => g.id === id);
@@ -484,30 +470,9 @@ export function CurriculumView({
   }, [allLessons, initialLessonId, initialTrack]);
 
   const [activeTrack, setActiveTrack] = useState<TrackId>(resolvedInitialTrack);
-  const [levelFilter, setLevelFilter] = useState<LessonLevel | 'All'>(initialLevel);
-  const [savedOnly, setSavedOnly] = useState(false);
   const [query, setQuery] = useState('');
-  const [outlineOpen, setOutlineOpen] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('sq5-outline-open');
-      return saved === null ? true : saved === 'true';
-    } catch {
-      return true;
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem('sq5-outline-open', String(outlineOpen));
-    } catch {
-      // ignore storage errors
-    }
-  }, [outlineOpen]);
-  const [filtersOpen, setFiltersOpen] = useState(
-    () => initialLevel !== 'All',
-  );
-  const [mobileOutlineOpen, setMobileOutlineOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<LessonTab>('lesson');
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [viewMode, setViewMode] = useState<LessonViewMode>('landing');
+  const [pendingScrollToQuiz, setPendingScrollToQuiz] = useState(false);
   const [glossaryPeekOpen, setGlossaryPeekOpen] = useState(false);
   const [glossaryPeekQuery, setGlossaryPeekQuery] = useState('');
   const [activePopover, setActivePopover] = useState<{
@@ -570,24 +535,13 @@ export function CurriculumView({
   const activeWordKeyRef = useRef<string | null>(null);
   const lastAutoScrollAtRef = useRef(0);
 
-  const [personaFocus, setPersonaFocus] = useState<'all' | 'recommended'>(() =>
-    progress.experienceMode === 'all' ? 'all' : 'recommended',
-  );
-
-  useEffect(() => {
-    setLevelFilter(initialLevel);
-    if (initialLevel !== 'All') {
-      setFiltersOpen(true);
-    }
-  }, [initialLevel]);
-
   useEffect(() => {
     if (initialLessonId) {
       const target = allLessons.find((l) => l.id === initialLessonId);
       if (target) {
         setActiveTrack(target.track);
         setActiveLessonId(target.id);
-        setActiveTab('lesson');
+        setViewMode('landing');
         setSelectedAnswers({});
         setQuizSubmitted(false);
         setRetryMissedIds(null);
@@ -602,7 +556,7 @@ export function CurriculumView({
     const nextId = (filtered[0] ?? list[0])?.id;
     if (nextId) {
       setActiveLessonId(nextId);
-      setActiveTab('lesson');
+      setViewMode('landing');
       setSelectedAnswers({});
       setQuizSubmitted(false);
       setRetryMissedIds(null);
@@ -619,14 +573,12 @@ export function CurriculumView({
           setActivePopover(null);
         } else if (glossaryPeekOpen) {
           setGlossaryPeekOpen(false);
-        } else if (mobileOutlineOpen) {
-          setMobileOutlineOpen(false);
         }
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [contextMenu, activePopover, glossaryPeekOpen, mobileOutlineOpen]);
+  }, [contextMenu, activePopover, glossaryPeekOpen]);
 
   useEffect(() => {
     if (!activePopover) return;
@@ -657,51 +609,17 @@ export function CurriculumView({
     [activeTrack, sortedSq5, sortedFund],
   );
 
-  const isRecommendedForMode = useCallback(
-    (lesson: Lesson): boolean => {
-      if (progress.experienceMode === 'all') return false;
-      if (lesson.personas?.includes(progress.experienceMode)) return true;
-      if (progress.experienceMode === 'beginner') {
-        return lesson.level === 'Absolute Basics';
-      }
-      return lesson.level === 'Technical Deep Dive';
-    },
-    [progress.experienceMode],
-  );
-
   const filteredTrackLessons = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const filtered = trackLessons.filter((lesson) => {
-      if (savedOnly && !progress.bookmarkedLessons.includes(lesson.id)) return false;
-      if (levelFilter !== 'All' && lesson.level !== levelFilter) return false;
-      if (!q) return true;
-      return (
+    if (!q) return trackLessons;
+    return trackLessons.filter(
+      (lesson) =>
         lesson.title.toLowerCase().includes(q) ||
         (lesson.shortTitle?.toLowerCase().includes(q) ?? false) ||
         lesson.subtitle.toLowerCase().includes(q) ||
-        lesson.tags.some((t) => t.toLowerCase().includes(q))
-      );
-    });
-
-    if (personaFocus === 'recommended' && progress.experienceMode !== 'all' && !q) {
-      return [...filtered].sort((a, b) => {
-        const aRec = isRecommendedForMode(a) ? 0 : 1;
-        const bRec = isRecommendedForMode(b) ? 0 : 1;
-        if (aRec !== bRec) return aRec - bRec;
-        return a.order - b.order;
-      });
-    }
-    return filtered;
-  }, [
-    trackLessons,
-    savedOnly,
-    progress.bookmarkedLessons,
-    levelFilter,
-    query,
-    personaFocus,
-    progress.experienceMode,
-    isRecommendedForMode,
-  ]);
+        lesson.tags.some((t) => t.toLowerCase().includes(q)),
+    );
+  }, [trackLessons, query]);
 
   const groupedTrackLessons = useMemo(() => {
     const groups: { level: string; lessons: Lesson[] }[] = [];
@@ -719,11 +637,6 @@ export function CurriculumView({
     }
     return groups;
   }, [filteredTrackLessons]);
-
-  const trackSavedCount = useMemo(
-    () => trackLessons.filter((l) => progress.bookmarkedLessons.includes(l.id)).length,
-    [trackLessons, progress.bookmarkedLessons],
-  );
 
   const activeLesson = useMemo(
     () => allLessons.find((l) => l.id === activeLessonId) ?? trackLessons[0] ?? null,
@@ -1167,17 +1080,17 @@ export function CurriculumView({
       setContextMenu(null);
       setAudioLoadedDuration(null);
       setCheckedObjectives([]);
-      setActiveTab('lesson');
+      setViewMode('landing');
     }
   }, [activeLesson?.id, stopSpeech]);
 
   useEffect(() => {
-    if (!activeLesson) return;
-    const sectionLabel = getCourseSectionLabel(activeLesson.track, activeLesson.order);
-    setCollapsedGroups((prev) =>
-      prev[sectionLabel] ? { ...prev, [sectionLabel]: false } : prev,
-    );
-  }, [activeLesson]);
+    if (viewMode !== 'full' || !pendingScrollToQuiz) return;
+    setPendingScrollToQuiz(false);
+    requestAnimationFrame(() => {
+      document.getElementById('lesson-quiz')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }, [viewMode, pendingScrollToQuiz]);
 
   useEffect(() => () => stopSpeech(), [stopSpeech]);
 
@@ -1208,7 +1121,7 @@ export function CurriculumView({
   const selectLesson = (lessonId: string) => {
     const target = allLessons.find((l) => l.id === lessonId);
     setActiveLessonId(lessonId);
-    setActiveTab('lesson');
+    setViewMode('landing');
     if (target) {
       setActiveTrack(target.track);
       onLessonChange?.(target.track, target.id);
@@ -1218,20 +1131,17 @@ export function CurriculumView({
     setRetryMissedIds(null);
     setActivePopover(null);
     setContextMenu(null);
-    setMobileOutlineOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSwitchTrack = (track: TrackId) => {
+  const handleSwitchTrack = (track: TrackId, stayInIndex = false) => {
     setActiveTrack(track);
+    if (stayInIndex) return;
     const list = track === 'sq5' ? sortedSq5 : sortedFund;
-    const match =
-      levelFilter === 'All'
-        ? list[0]
-        : list.find((l) => l.level === levelFilter) ?? list[0];
+    const match = list[0];
     if (match) {
       setActiveLessonId(match.id);
-      setActiveTab('lesson');
+      setViewMode('landing');
       onLessonChange?.(track, match.id);
       setSelectedAnswers({});
       setQuizSubmitted(false);
@@ -1364,10 +1274,6 @@ export function CurriculumView({
     );
   };
 
-  const toggleGroup = (level: string) => {
-    setCollapsedGroups((prev) => ({ ...prev, [level]: !prev[level] }));
-  };
-
   const displayedQuestions = useMemo(() => {
     if (!activeLesson) return [];
     if (!retryMissedIds || retryMissedIds.length === 0) return activeLesson.quiz;
@@ -1411,1493 +1317,1293 @@ export function CurriculumView({
     setQuizSubmitted(false);
   };
 
-  const showFilters = filtersOpen || savedOnly || levelFilter !== 'All';
-  const activeFilterCount = (savedOnly ? 1 : 0) + (levelFilter !== 'All' ? 1 : 0);
+  const lessonNumber = currentTrackIndex >= 0 ? currentTrackIndex + 1 : (activeLesson?.order ?? 1);
+  const listenDurationSec = audioDuration > 0 ? audioDuration : (audioEntry?.durationSec ?? 0);
+  const listenMinutes = activeLesson
+    ? listenDurationSec > 0
+      ? Math.max(1, Math.round(listenDurationSec / 60))
+      : activeLesson.estimatedMinutes
+    : 0;
+  const landingPoints = activeLesson
+    ? (activeLesson.summaryCard?.points ?? activeLesson.learningObjectives).slice(0, 4)
+    : [];
+  const hasQuiz = activeLesson ? activeLesson.quiz.length > 0 : false;
 
-  const renderOutlineContent = () => (
-    <div className="flex flex-col flex-1 min-h-0 h-full">
-      <div className="p-3 border-b border-[var(--border-subtle)] space-y-2.5">
-        <div className="hidden lg:flex items-center justify-between px-0.5">
-          <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Course Outline
-          </span>
-          <button
-            type="button"
-            onClick={() => setOutlineOpen(false)}
-            className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors"
-            aria-label="Collapse lesson outline"
-            title="Collapse sidebar"
-          >
-            <PanelLeftClose className="w-3.5 h-3.5" />
-          </button>
-        </div>
-        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
-          <button
-            type="button"
-            onClick={() => handleSwitchTrack('sq5')}
-            className={`px-2.5 py-2 rounded-lg text-[11px] font-semibold transition-all text-center ${
-              activeTrack === 'sq5'
-                ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm border border-[var(--accent-cyan)]/35'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
-            }`}
-          >
-            SQ-5 ({sortedSq5.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSwitchTrack('fundamentals')}
-            className={`px-2.5 py-2 rounded-lg text-[11px] font-semibold transition-all text-center ${
-              activeTrack === 'fundamentals'
-                ? 'bg-[var(--bg-surface)] text-[var(--accent-emerald)] shadow-sm border border-[var(--accent-emerald)]/35'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
-            }`}
-          >
-            Live Sound ({sortedFund.length})
-          </button>
-        </div>
+  const launchActiveMission = () => {
+    if (!activeLesson?.relatedMissionId) return;
+    onLaunchMission(activeLesson.relatedMissionId, {
+      id: activeLesson.id,
+      title: activeLesson.title,
+      track: activeLesson.track,
+    });
+  };
 
-        <div className="space-y-1.5 px-0.5">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="font-medium text-[var(--text-secondary)]">
-              {activeTrack === 'sq5' ? 'SQ-5 Master' : 'Live Sound'}
-            </span>
-            <span className="font-mono font-semibold text-[var(--text-primary)]">
-              {trackCompletedCount}/{trackLessons.length} ({trackPercent}%)
+  const openFullQuiz = () => {
+    setViewMode('full');
+    setPendingScrollToQuiz(true);
+  };
+
+  const scrollToQuiz = () => {
+    document.getElementById('lesson-quiz')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  return (
+    <div className="space-y-6">
+      {activeLesson && useNeuralAudio && audioEntry && (
+        <audio
+          key={`${activeLesson.id}:${audioEntry.file}`}
+          ref={audioRef}
+          src={audioEntry.file}
+          preload="none"
+          onLoadedMetadata={(e) => {
+            if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
+            const el = e.currentTarget;
+            applyAudioPlaybackRate(el, ttsRateRef.current);
+            if (Number.isFinite(el.duration) && el.duration > 0) {
+              setAudioLoadedDuration(el.duration);
+              audioDurationRef.current = el.duration;
+            }
+            if (pendingSeekSecRef.current !== null) {
+              const target =
+                Number.isFinite(el.duration) && el.duration > 0
+                  ? Math.min(el.duration, Math.max(0, pendingSeekSecRef.current))
+                  : Math.max(0, pendingSeekSecRef.current);
+              el.currentTime = target;
+              setAudioCurrentTime(target);
+              syncActiveWordAtTime(target);
+              pendingSeekSecRef.current = null;
+            }
+          }}
+          onDurationChange={(e) => {
+            if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
+            const dur = e.currentTarget.duration;
+            if (Number.isFinite(dur) && dur > 0) {
+              setAudioLoadedDuration(dur);
+              audioDurationRef.current = dur;
+            }
+          }}
+          onTimeUpdate={(e) => {
+            if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
+            const el = e.currentTarget;
+            const max = audioDurationRef.current;
+            const nextTime =
+              max > 0 ? Math.min(max, Math.max(0, el.currentTime)) : Math.max(0, el.currentTime);
+            setAudioCurrentTime(nextTime);
+            syncActiveWordAtTime(nextTime);
+          }}
+          onPlay={(e) => {
+            if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
+            applyAudioPlaybackRate(e.currentTarget, ttsRateRef.current);
+            audioPlayIntentRef.current = true;
+            ttsStatusRef.current = 'playing';
+            setTtsStatus('playing');
+            setAudioStarted(true);
+          }}
+          onPause={(e) => {
+            if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
+            syncActiveWordAtTime(e.currentTarget.currentTime);
+            if (ttsStatusRef.current === 'playing' && !e.currentTarget.ended) {
+              audioPlayIntentRef.current = false;
+              ttsStatusRef.current = 'paused';
+              setTtsStatus('paused');
+            }
+          }}
+          onEnded={() => {
+            if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
+            stopSpeech();
+          }}
+          onError={() => handleAudioError(activeLesson.id)}
+        />
+      )}
+
+      {viewMode === 'index' && (
+        <div className="max-w-4xl mx-auto space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {activeLesson ? (
+              <button
+                type="button"
+                onClick={() => setViewMode('landing')}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to lesson</span>
+              </button>
+            ) : (
+              <div />
+            )}
+            <span className="text-xs font-mono text-[var(--text-muted)]">
+              {trackCompletedCount} of {trackLessons.length} completed ({trackPercent}%)
             </span>
           </div>
-          <div className="w-full h-1.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-            <div
-              className="h-full rounded-full transition-all duration-300"
-              style={{
-                width: `${trackPercent}%`,
-                backgroundColor:
-                  activeTrack === 'sq5' ? 'var(--accent-cyan)' : 'var(--accent-emerald)',
-              }}
-            />
-          </div>
-        </div>
 
-        <div className="flex items-center gap-1.5">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
+              All Lessons
+            </h1>
+
+            <div className="inline-flex p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] self-start">
+              <button
+                type="button"
+                onClick={() => handleSwitchTrack('sq5', true)}
+                className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                  activeTrack === 'sq5'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                SQ-5 ({sortedSq5.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSwitchTrack('fundamentals', true)}
+                className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                  activeTrack === 'fundamentals'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-emerald)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Live Sound ({sortedFund.length})
+              </button>
+            </div>
+          </div>
+
+          <div className="relative">
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search lessons..."
-              className="w-full pl-8 pr-7 py-1.5 rounded-lg text-xs bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)]"
+              aria-label="Search lessons"
+              className="w-full pl-10 pr-9 py-2.5 rounded-xl text-sm bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-cyan)]"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 aria-label="Clear search"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
-          <button
-            type="button"
-            aria-expanded={showFilters}
-            onClick={() => setFiltersOpen((v) => !v)}
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors shrink-0 ${
-              showFilters || activeFilterCount > 0
-                ? 'bg-[var(--bg-surface)] border-[var(--accent-cyan)]/50 text-[var(--accent-cyan)]'
-                : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Filter</span>
-            {activeFilterCount > 0 && (
-              <span className="font-mono text-[10px]">({activeFilterCount})</span>
-            )}
-          </button>
-        </div>
 
-        {showFilters && (
-          <div className="space-y-2 pt-0.5">
-            {progress.experienceMode !== 'all' && (
-              <div
-                className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]"
-                role="group"
-                aria-label="Lesson ordering"
-              >
-                <button
-                  type="button"
-                  onClick={() => setPersonaFocus('recommended')}
-                  className={`flex-1 py-1 rounded-md text-[10px] font-semibold transition-colors ${
-                    personaFocus === 'recommended'
-                      ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {progress.experienceMode === 'beginner' ? 'New First' : 'Transition First'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPersonaFocus('all')}
-                  className={`flex-1 py-1 rounded-md text-[10px] font-semibold transition-colors ${
-                    personaFocus === 'all'
-                      ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  Course Order
-                </button>
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                aria-pressed={savedOnly}
-                onClick={() => setSavedOnly((v) => !v)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors ${
-                  savedOnly
-                    ? 'badge-amber'
-                    : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Bookmark className={`w-2.5 h-2.5 ${savedOnly ? 'fill-current' : ''}`} />
-                <span>Saved{trackSavedCount > 0 ? ` (${trackSavedCount})` : ''}</span>
-              </button>
-              {LEVEL_FILTERS.map((lvl) => {
-                const active = levelFilter === lvl;
-                const isBasics = lvl === 'Absolute Basics';
-                return (
-                  <button
-                    key={lvl}
-                    type="button"
-                    onClick={() => setLevelFilter(lvl)}
-                    className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border transition-colors ${
-                      active
-                        ? isBasics
-                          ? 'badge-emerald'
-                          : 'badge-cyan'
-                        : isBasics
-                          ? 'bg-[var(--emerald-bg)] text-[var(--emerald-text)] border-[var(--emerald-border)] opacity-80 hover:opacity-100'
-                          : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {lvl}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 space-y-2">
-        {groupedTrackLessons.map((group) => {
-          const isCollapsed = Boolean(collapsedGroups[group.level]);
-          return (
-            <div key={group.level} className="space-y-0.5">
-              <button
-                type="button"
-                aria-expanded={!isCollapsed}
-                onClick={() => toggleGroup(group.level)}
-                className="w-full px-2 py-1.5 rounded-md flex items-center justify-between gap-2 text-left hover:bg-[var(--bg-elevated)]/60 transition-colors"
-              >
-                <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)] truncate">
+          <div className="space-y-6">
+            {groupedTrackLessons.map((group) => (
+              <section key={group.level} className="space-y-2">
+                <h2 className="text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)] px-1">
                   {group.level}
-                </span>
-                <span className="inline-flex items-center gap-1 shrink-0 text-[10px] font-mono text-[var(--text-muted)]">
-                  <span>{group.lessons.length}</span>
-                  {isCollapsed ? (
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  ) : (
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  )}
-                </span>
-              </button>
-
-              {!isCollapsed && (
-                <div className="space-y-0.5">
+                </h2>
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] overflow-hidden">
                   {group.lessons.map((lesson) => {
-                    const isActive = activeLesson?.id === lesson.id;
                     const done = progress.completedLessons.includes(lesson.id);
                     const bookmarked = progress.bookmarkedLessons.includes(lesson.id);
+                    const isCurrent = activeLesson?.id === lesson.id;
                     const label = lesson.shortTitle ?? lesson.title;
-
                     return (
                       <button
                         key={lesson.id}
                         type="button"
                         title={lesson.title}
                         onClick={() => selectLesson(lesson.id)}
-                        className={`w-full text-left px-2.5 py-2 rounded-lg border transition-all flex items-center gap-2 ${
-                          isActive
-                            ? 'bg-[var(--accent-cyan)]/10 border-[var(--accent-cyan)]/40 text-[var(--accent-cyan)]'
-                            : 'bg-transparent border-transparent text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]/80'
+                        className={`w-full px-4 py-3 text-left flex items-center gap-3.5 transition-colors ${
+                          isCurrent
+                            ? 'bg-[var(--accent-cyan)]/10 text-[var(--text-primary)]'
+                            : 'hover:bg-[var(--bg-elevated)]/70 text-[var(--text-primary)]'
                         }`}
                       >
-                        <div
-                          className={`w-5 h-5 rounded text-[10px] font-mono font-bold flex items-center justify-center shrink-0 border ${
-                            done
-                              ? 'badge-emerald'
-                              : isActive
-                                ? 'bg-[var(--accent-cyan)] text-slate-950 border-transparent'
-                                : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)]'
-                          }`}
-                        >
-                          {done ? <Check className="w-3 h-3" /> : String(lesson.order).padStart(2, '0')}
-                        </div>
-
-                        <span className="truncate text-[13px] font-medium flex-1 min-w-0">
+                        <span className="w-7 text-xs font-mono font-semibold text-[var(--text-muted)] shrink-0">
+                          {String(lesson.order).padStart(2, '0')}
+                        </span>
+                        <span className="flex-1 min-w-0 truncate text-sm font-medium">
                           {label}
                         </span>
-
                         {bookmarked && (
                           <Bookmark
-                            className="w-3 h-3 text-[var(--accent-amber)] fill-current shrink-0"
-                            aria-label="Bookmarked lesson"
+                            className="w-3.5 h-3.5 text-[var(--accent-amber)] fill-current shrink-0"
+                            aria-label="Saved lesson"
                           />
+                        )}
+                        {done && (
+                          <span
+                            className="w-5 h-5 rounded-full badge-emerald flex items-center justify-center shrink-0"
+                            aria-label="Completed"
+                          >
+                            <Check className="w-3 h-3" />
+                          </span>
                         )}
                       </button>
                     );
                   })}
                 </div>
+              </section>
+            ))}
+
+            {filteredTrackLessons.length === 0 && (
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-10 text-center space-y-2">
+                <p className="text-sm text-[var(--text-muted)]">
+                  No lessons match &ldquo;{query}&rdquo;.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="text-sm font-semibold text-[var(--accent-cyan)] hover:underline"
+                >
+                  Clear search
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {viewMode !== 'index' && !activeLesson && (
+        <div className="max-w-xl mx-auto panel-card rounded-2xl p-10 text-center space-y-3">
+          <BookOpen className="w-8 h-8 text-[var(--text-muted)] mx-auto" />
+          <p className="text-sm text-[var(--text-secondary)]">
+            No lesson selected. Browse all lessons to get started.
+          </p>
+          <button
+            type="button"
+            onClick={() => setViewMode('index')}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent-cyan)] hover:underline"
+          >
+            <span>All lessons</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {viewMode === 'landing' && activeLesson && (
+        <div className="max-w-5xl mx-auto space-y-5 sm:space-y-6">
+          <div className="no-print flex items-center justify-between gap-4 text-sm">
+            <button
+              type="button"
+              onClick={() => setViewMode('index')}
+              className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>All lessons</span>
+            </button>
+            <span className="font-mono text-xs sm:text-sm text-[var(--text-muted)]">
+              Lesson {lessonNumber} of {trackLessons.length}
+            </span>
+          </div>
+
+          <header className="flex flex-wrap items-center justify-between gap-4">
+            <h1
+              title={activeLesson.title}
+              className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] leading-tight"
+            >
+              {activeLesson.shortTitle ?? activeLesson.title}
+            </h1>
+
+            {canPlayLessonAudio && (
+              <button
+                type="button"
+                onClick={handleTtsPlayPause}
+                className="no-print inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)] transition-colors shrink-0"
+              >
+                {ttsStatus === 'playing' ? (
+                  <>
+                    <Pause className="w-4 h-4 text-[var(--accent-cyan)]" />
+                    <span>Pause</span>
+                  </>
+                ) : ttsStatus === 'paused' ? (
+                  <>
+                    <Play className="w-4 h-4 text-[var(--accent-cyan)]" />
+                    <span>Resume</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4 text-[var(--accent-cyan)]" />
+                    <span>Listen, {listenMinutes} min</span>
+                  </>
+                )}
+              </button>
+            )}
+          </header>
+
+          {activeLesson.diagram ? (
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] gap-8 items-center">
+              <div className="min-w-0">
+                <InteractiveDiagrams kind={activeLesson.diagram} simple />
+              </div>
+
+              {landingPoints.length > 0 && (
+                <ul className="space-y-4">
+                  {landingPoints.map((point) => (
+                    <li
+                      key={point}
+                      className="flex items-start gap-3 text-base leading-relaxed text-[var(--text-primary)]"
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full bg-[var(--accent-cyan)] mt-2.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
-          );
-        })}
+          ) : (
+            <ul className="space-y-4 max-w-2xl">
+              {landingPoints.map((point) => (
+                <li
+                  key={point}
+                  className="flex items-start gap-3 text-base leading-relaxed text-[var(--text-primary)]"
+                >
+                  <span
+                    className="w-2 h-2 rounded-full bg-[var(--accent-cyan)] mt-2.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{point}</span>
+                </li>
+              ))}
+            </ul>
+          )}
 
-        {filteredTrackLessons.length === 0 && (
-          <div className="px-3 py-8 text-center space-y-2">
-            <p className="text-xs text-[var(--text-muted)]">
-              No lessons match your current filter.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setLevelFilter('All');
-                setSavedOnly(false);
-              }}
-              className="text-xs font-semibold text-[var(--accent-cyan)] hover:underline"
-            >
-              Reset filters
-            </button>
+          <div className="no-print flex flex-wrap items-center gap-x-6 gap-y-3 pt-2">
+            {activeLesson.relatedMissionId ? (
+              <>
+                <button
+                  type="button"
+                  onClick={launchActiveMission}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-[var(--accent-cyan)] text-slate-950 hover:brightness-110 transition-all shadow-sm"
+                >
+                  <span>Try it on the simulator</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('full');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline transition-colors"
+                >
+                  Read the full lesson
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('full');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-[var(--accent-cyan)] text-slate-950 hover:brightness-110 transition-all shadow-sm"
+              >
+                <span>Read the full lesson</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+
+            {hasQuiz && (
+              <button
+                type="button"
+                onClick={openFullQuiz}
+                className="text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline transition-colors"
+              >
+                Quiz
+              </button>
+            )}
+
+            {nextLesson && (
+              <button
+                type="button"
+                onClick={() => selectLesson(nextLesson.id)}
+                className="text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline transition-colors"
+              >
+                Next
+              </button>
+            )}
           </div>
-        )}
-      </div>
-    </div>
-  );
+        </div>
+      )}
 
-  return (
-    <div className="space-y-4">
-      <div className="lg:hidden no-print">
-        <button
-          type="button"
-          onClick={() => setMobileOutlineOpen((v) => !v)}
-          className="w-full panel-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 text-left"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <List className="w-4 h-4 text-[var(--accent-cyan)] shrink-0" />
-            <div className="min-w-0">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">
-                Course Outline · {activeTrack === 'sq5' ? 'SQ-5 Master' : 'Live Sound Technical'}
+      {viewMode === 'full' && activeLesson && (
+        <div ref={lessonContentRef} className="max-w-4xl mx-auto space-y-6">
+          <div className="no-print space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)] text-xs">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('landing');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back to lesson overview</span>
+                </button>
+                <span className="font-mono font-semibold text-[var(--text-muted)]">
+                  Lesson {lessonNumber} of {trackLessons.length}
+                </span>
               </div>
-              <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                {activeLesson
-                  ? `${String(activeLesson.order).padStart(2, '0')}. ${activeLesson.shortTitle ?? activeLesson.title}`
-                  : 'Select a lesson'}
-              </div>
-            </div>
-          </div>
-          <ChevronDown
-            className={`w-4 h-4 text-[var(--text-secondary)] shrink-0 transition-transform ${
-              mobileOutlineOpen ? 'rotate-180' : ''
-            }`}
-          />
-        </button>
 
-        {mobileOutlineOpen && (
-          <div className="mt-2 panel-card rounded-xl overflow-hidden max-h-[70vh] min-h-0 flex flex-col">
-            {renderOutlineContent()}
-          </div>
-        )}
-      </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-expanded={glossaryPeekOpen}
+                  onClick={() => setGlossaryPeekOpen((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                    glossaryPeekOpen
+                      ? 'badge-emerald'
+                      : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-emerald)]/60'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Glossary</span>
+                </button>
 
-      <div className="flex flex-col lg:flex-row items-start gap-5">
-        {outlineOpen ? (
-          <aside className="no-print hidden lg:flex w-64 shrink-0 sticky top-[4.25rem] max-h-[calc(100vh-5.25rem)] min-h-0 panel-card rounded-2xl overflow-hidden flex-col transition-all duration-200">
-            {renderOutlineContent()}
-          </aside>
-        ) : (
-          <div className="no-print hidden lg:flex shrink-0 sticky top-[4.25rem] flex-col items-center">
-            <button
-              type="button"
-              onClick={() => setOutlineOpen(true)}
-              aria-label="Expand lesson outline"
-              title="Expand lesson outline"
-              className="panel-card rounded-xl p-2.5 flex flex-col items-center gap-2 text-[var(--text-secondary)] hover:text-[var(--accent-cyan)] hover:border-[var(--accent-cyan)]/50 transition-colors"
-            >
-              <PanelLeftOpen className="w-4 h-4" />
-              <span className="text-[10px] font-mono font-semibold uppercase tracking-widest [writing-mode:vertical-rl] rotate-180">
-                Lessons
-              </span>
-            </button>
-          </div>
-        )}
+                {hasQuiz && (
+                  <button
+                    type="button"
+                    onClick={scrollToQuiz}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/50 transition-colors"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    <span>Quiz</span>
+                  </button>
+                )}
 
-        <div
-          ref={lessonContentRef}
-          className="flex-1 min-w-0 w-full space-y-5"
-        >
-          {activeLesson ? (
-            <>
-              <div className="no-print space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)] text-xs">
-                  <div className="flex items-center gap-2.5">
-                    <button
-                      type="button"
-                      aria-pressed={outlineOpen}
-                      onClick={() => setOutlineOpen((v) => !v)}
-                      className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/50 transition-colors"
-                    >
-                      <PanelLeft className="w-3.5 h-3.5" />
-                      <span>Outline</span>
-                    </button>
-                    <span className="font-mono font-semibold text-[var(--text-secondary)]">
-                      Lesson {currentTrackIndex >= 0 ? currentTrackIndex + 1 : activeLesson.order} of{' '}
-                      {trackLessons.length}
-                    </span>
-                  </div>
+                <button
+                  type="button"
+                  aria-pressed={isBookmarked}
+                  onClick={() => toggleBookmark(activeLesson.id)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                    isBookmarked
+                      ? 'badge-amber'
+                      : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)]/60'
+                  }`}
+                >
+                  <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
+                  <span>{isBookmarked ? 'Saved' : 'Save'}</span>
+                </button>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      aria-expanded={glossaryPeekOpen}
-                      onClick={() => setGlossaryPeekOpen((prev) => !prev)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
-                        glossaryPeekOpen
-                          ? 'badge-emerald'
-                          : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-emerald)]/60'
-                      }`}
-                    >
-                      <BookOpen className="w-3.5 h-3.5" />
-                      <span>Glossary</span>
-                    </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/50 transition-colors"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Print</span>
+                </button>
 
-                    {activeLesson.relatedMissionId && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onLaunchMission(activeLesson.relatedMissionId!, {
-                            id: activeLesson.id,
-                            title: activeLesson.title,
-                            track: activeLesson.track,
-                          })
-                        }
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold badge-cyan hover:brightness-110 transition-all"
-                      >
-                        <Sliders className="w-3 h-3" />
-                        <span>Lab</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      aria-pressed={isBookmarked}
-                      onClick={() => toggleBookmark(activeLesson.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
-                        isBookmarked
-                          ? 'badge-amber'
-                          : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-amber)]/60'
-                      }`}
-                    >
-                      <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
-                      <span>{isBookmarked ? 'Saved' : 'Save'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => window.print()}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/50 transition-colors"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Print</span>
-                    </button>
-
-                    {nextLesson && (
-                      <button
-                        type="button"
-                        onClick={() => selectLesson(nextLesson.id)}
-                        title={`Next: ${nextLesson.title}`}
-                        aria-label={`Next lesson: ${nextLesson.title}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60 transition-colors"
-                      >
-                        <span className="hidden sm:inline">Next</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {glossaryPeekOpen && (
-                  <div className="panel-card rounded-xl p-3.5 border-[var(--emerald-border)] space-y-2.5">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="relative flex-1">
-                        <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="text"
-                          value={glossaryPeekQuery}
-                          onChange={(e) => setGlossaryPeekQuery(e.target.value)}
-                          placeholder="Lookup any button or term (SEL, PAFL, Gain, Aux, XLR)..."
-                          className="w-full pl-8 pr-7 py-1.5 rounded-lg text-xs bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-emerald)]"
-                        />
-                        {glossaryPeekQuery && (
-                          <button
-                            type="button"
-                            onClick={() => setGlossaryPeekQuery('')}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                            aria-label="Clear glossary lookup"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                      <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-                        Click any dotted term in text, or search all {GLOSSARY_ENTRIES.length} entries
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-0.5">
-                      {filteredPeekGlossary.map((entry) => (
-                        <div
-                          key={entry.id}
-                          className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 space-y-1 text-xs"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-[var(--text-primary)]">
-                              {entry.term}
-                            </span>
-                            <span className="text-[10px] font-mono text-[var(--accent-cyan)]">
-                              {entry.shortLabel ?? entry.category}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                            {entry.plainEnglish}
-                          </p>
-                        </div>
-                      ))}
-                      {filteredPeekGlossary.length === 0 && (
-                        <div className="col-span-full text-xs text-[var(--text-muted)] py-3 text-center">
-                          No matching term found for &ldquo;{glossaryPeekQuery}&rdquo;.
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                {nextLesson && (
+                  <button
+                    type="button"
+                    onClick={() => selectLesson(nextLesson.id)}
+                    title={`Next: ${nextLesson.title}`}
+                    aria-label={`Next lesson: ${nextLesson.title}`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60 transition-colors"
+                  >
+                    <span className="hidden sm:inline">Next</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
                 )}
               </div>
+            </div>
 
-              <header className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                  <span
-                    className={`px-2 py-0.5 rounded-md font-semibold ${getLevelBadgeClass(
-                      activeLesson.level,
-                    )}`}
-                  >
-                    {activeLesson.level}
-                  </span>
-
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[var(--text-muted)]">
-                    <Clock className="w-3 h-3" />
-                    {activeLesson.estimatedMinutes} min
-                  </span>
-
-                  {isCompleted && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md badge-emerald font-semibold">
-                      <CheckCircle2 className="w-3 h-3" /> Completed
-                    </span>
-                  )}
-                </div>
-
-                <div className="space-y-1.5">
-                  <h1
-                    title={activeLesson.title}
-                    className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] leading-snug"
-                  >
-                    {activeLesson.shortTitle ?? activeLesson.title}
-                  </h1>
-                  <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
-                    {renderKaraoke('subtitle', activeLesson.subtitle)}
-                  </p>
-                </div>
-              </header>
-
-              {canPlayLessonAudio && (
-                <div
-                  id="lesson-audio"
-                  className="no-print scroll-mt-24 panel-card rounded-xl px-4 py-3.5 space-y-3"
-                  role="region"
-                  aria-label="Listen to lesson audio reader"
-                >
-                  {useNeuralAudio && audioEntry && (
-                    <audio
-                      key={`${activeLesson.id}:${audioEntry.file}`}
-                      ref={audioRef}
-                      src={audioEntry.file}
-                      preload="none"
-                      onLoadedMetadata={(e) => {
-                        if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
-                        const el = e.currentTarget;
-                        applyAudioPlaybackRate(el, ttsRateRef.current);
-                        if (Number.isFinite(el.duration) && el.duration > 0) {
-                          setAudioLoadedDuration(el.duration);
-                          audioDurationRef.current = el.duration;
-                        }
-                        if (pendingSeekSecRef.current !== null) {
-                          const target =
-                            Number.isFinite(el.duration) && el.duration > 0
-                              ? Math.min(el.duration, Math.max(0, pendingSeekSecRef.current))
-                              : Math.max(0, pendingSeekSecRef.current);
-                          el.currentTime = target;
-                          setAudioCurrentTime(target);
-                          syncActiveWordAtTime(target);
-                          pendingSeekSecRef.current = null;
-                        }
-                      }}
-                      onDurationChange={(e) => {
-                        if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
-                        const dur = e.currentTarget.duration;
-                        if (Number.isFinite(dur) && dur > 0) {
-                          setAudioLoadedDuration(dur);
-                          audioDurationRef.current = dur;
-                        }
-                      }}
-                      onTimeUpdate={(e) => {
-                        if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
-                        const el = e.currentTarget;
-                        const max = audioDurationRef.current;
-                        const nextTime =
-                          max > 0
-                            ? Math.min(max, Math.max(0, el.currentTime))
-                            : Math.max(0, el.currentTime);
-                        setAudioCurrentTime(nextTime);
-                        syncActiveWordAtTime(nextTime);
-                      }}
-                      onPlay={(e) => {
-                        if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
-                        applyAudioPlaybackRate(e.currentTarget, ttsRateRef.current);
-                        audioPlayIntentRef.current = true;
-                        ttsStatusRef.current = 'playing';
-                        setTtsStatus('playing');
-                        setAudioStarted(true);
-                      }}
-                      onPause={(e) => {
-                        if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
-                        syncActiveWordAtTime(e.currentTarget.currentTime);
-                        if (ttsStatusRef.current === 'playing' && !e.currentTarget.ended) {
-                          audioPlayIntentRef.current = false;
-                          ttsStatusRef.current = 'paused';
-                          setTtsStatus('paused');
-                        }
-                      }}
-                      onEnded={() => {
-                        if (lastSyncedLessonIdRef.current !== activeLesson.id) return;
-                        stopSpeech();
-                      }}
-                      onError={() => handleAudioError(activeLesson.id)}
+            {glossaryPeekOpen && (
+              <div className="panel-card rounded-xl p-3.5 border-[var(--emerald-border)] space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={glossaryPeekQuery}
+                      onChange={(e) => setGlossaryPeekQuery(e.target.value)}
+                      placeholder="Lookup any button or term (SEL, PAFL, Gain, Aux, XLR)..."
+                      className="w-full pl-8 pr-7 py-1.5 rounded-lg text-xs bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-emerald)]"
                     />
-                  )}
-
-                  <div className="flex flex-col gap-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
-                          <Headphones className="w-3.5 h-3.5 shrink-0" />
-                          Listen to Lesson
-                        </span>
-                        {useNeuralAudio && audioManifest ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold badge-cyan">
-                            Neural Voice · {audioManifest.voiceLabel}
-                          </span>
-                        ) : (
-                          <span
-                            className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold badge-slate"
-                            title={
-                              preferredVoiceName
-                                ? `Using ${preferredVoiceName}`
-                                : 'Using browser speech synthesis'
-                            }
-                          >
-                            Browser Voice
-                          </span>
-                        )}
-                        {useNeuralAudio && audioDuration > 0 && (
-                          <span className="text-[11px] font-mono text-[var(--text-muted)]">
-                            {formatAudioTime(audioDuration)}
-                          </span>
-                        )}
-                      </div>
-
-                      <div
-                        className="flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]"
-                        role="group"
-                        aria-label="Playback speed"
-                      >
-                        {TTS_SPEEDS.map((speed) => {
-                          const active = ttsRate === speed;
-                          return (
-                            <button
-                              key={speed}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => handleTtsRateChange(speed)}
-                              className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold transition-colors ${
-                                active
-                                  ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm'
-                                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                              }`}
-                            >
-                              {speed}×
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
+                    {glossaryPeekQuery && (
                       <button
                         type="button"
-                        onClick={handleTtsPlayPause}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--accent-cyan)] text-slate-950 hover:brightness-110 transition-all"
+                        onClick={() => setGlossaryPeekQuery('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                        aria-label="Clear glossary lookup"
                       >
-                        {ttsStatus === 'playing' ? (
-                          <>
-                            <Pause className="w-3.5 h-3.5" />
-                            <span>Pause</span>
-                          </>
-                        ) : ttsStatus === 'paused' ? (
-                          <>
-                            <Play className="w-3.5 h-3.5" />
-                            <span>Resume</span>
-                          </>
-                        ) : (
-                          <>
-                            <Play className="w-3.5 h-3.5" />
-                            <span>Play Lesson</span>
-                          </>
-                        )}
+                        <X className="w-3.5 h-3.5" />
                       </button>
-
-                      {showStopButton && (
-                        <button
-                          type="button"
-                          onClick={stopSpeech}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold console-elevated text-[var(--text-primary)] hover:border-[var(--accent-crimson)]/60 transition-colors"
-                        >
-                          <Square className="w-3 h-3 fill-current" />
-                          <span>Stop</span>
-                        </button>
-                      )}
-
-                      {useNeuralAudio && activeTimings && (
-                        <button
-                          type="button"
-                          aria-pressed={autoFollow}
-                          onClick={() => setAutoFollow((prev) => !prev)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold border transition-colors ${
-                            autoFollow
-                              ? 'badge-cyan'
-                              : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                          }`}
-                        >
-                          Auto-follow
-                        </button>
-                      )}
-
-                      {useNeuralAudio && audioEntry && audioEntry.chapters.length > 0 && (
-                        <div
-                          className="flex flex-wrap items-center gap-1.5 sm:ml-auto"
-                          role="group"
-                          aria-label="Lesson audio chapters"
-                        >
-                          {audioEntry.chapters.map((chapter, idx) => {
-                            const isCurrent =
-                              idx === activeChapterIndex &&
-                              (ttsStatus !== 'idle' || audioStarted || audioCurrentTime > 0);
-                            const pillLabel = idx === 0 ? 'Overview' : String(idx);
-                            return (
-                              <button
-                                key={`${chapter.startSec}-${chapter.label}`}
-                                type="button"
-                                title={chapter.label}
-                                aria-label={`Jump to ${chapter.label} at ${formatAudioTime(chapter.startSec)}`}
-                                aria-pressed={isCurrent}
-                                onClick={() => handleJumpToChapter(chapter.startSec)}
-                                className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold border transition-colors ${
-                                  isCurrent
-                                    ? 'badge-cyan'
-                                    : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/50'
-                                }`}
-                              >
-                                {pillLabel}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
+                    )}
                   </div>
+                  <span className="text-[11px] text-[var(--text-muted)] shrink-0">
+                    Click any dotted term in text, or search all {GLOSSARY_ENTRIES.length} entries
+                  </span>
+                </div>
 
-                  {useNeuralAudio && audioEntry ? (
-                    <div className="space-y-1.5">
-                      <input
-                        type="range"
-                        min={0}
-                        max={audioDuration > 0 ? audioDuration : 1}
-                        step={0.1}
-                        value={Math.min(audioCurrentTime, audioDuration > 0 ? audioDuration : 1)}
-                        disabled={audioDuration <= 0}
-                        aria-label="Seek lesson audio"
-                        onChange={(e) => handleSeekAudio(Number(e.target.value))}
-                        className="w-full h-1.5 rounded-full accent-[var(--accent-cyan)] cursor-pointer disabled:cursor-not-allowed"
-                      />
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-                        <span className="truncate">
-                          {ttsStatus === 'playing'
-                            ? `Playing: ${activeChapter?.label ?? activeLesson.title}`
-                            : ttsStatus === 'paused'
-                              ? `Paused: ${activeChapter?.label ?? activeLesson.title}`
-                              : activeChapter
-                                ? `Ready · ${activeChapter.label}`
-                                : `Ready · ${audioEntry.chapters.length} chapters`}
-                        </span>
-                        <span className="font-mono shrink-0 text-[var(--text-secondary)]">
-                          {formatAudioTime(audioCurrentTime)} / {formatAudioTime(audioDuration)}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-0.5">
+                  {filteredPeekGlossary.map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5 space-y-1 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[var(--text-primary)]">{entry.term}</span>
+                        <span className="text-[10px] font-mono text-[var(--accent-cyan)]">
+                          {entry.shortLabel ?? entry.category}
                         </span>
                       </div>
-                      {activeTimings && (
-                        <p className="text-[11px] text-[var(--text-muted)]">
-                          Right-click any word in the lesson to start audio from that point.
-                        </p>
-                      )}
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                        {entry.plainEnglish}
+                      </p>
                     </div>
-                  ) : (
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
-                        <span className="truncate">
-                          {ttsStatus === 'idle'
-                            ? `Ready · ${speechChunks.length} segments (overview, sections, steps & SQ-5 tips)`
-                            : `${ttsStatus === 'paused' ? 'Paused' : 'Reading'}: ${activeChunk?.label ?? ''}`}
-                        </span>
-                        <span className="font-mono shrink-0">
-                          {ttsStatus === 'idle'
-                            ? `0 / ${speechChunks.length}`
-                            : `${ttsChunkIndex + 1} / ${speechChunks.length}`}
-                        </span>
-                      </div>
-                      <div className="w-full h-1 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-                        <div
-                          className="h-full bg-[var(--accent-cyan)] transition-all duration-300"
-                          style={{ width: `${ttsProgressPct}%` }}
-                        />
-                      </div>
+                  ))}
+                  {filteredPeekGlossary.length === 0 && (
+                    <div className="col-span-full text-xs text-[var(--text-muted)] py-3 text-center">
+                      No matching term found for &ldquo;{glossaryPeekQuery}&rdquo;.
                     </div>
                   )}
                 </div>
-              )}
+              </div>
+            )}
+          </div>
 
-              {(() => {
-                const hasVisualTab = Boolean(activeLesson.diagram);
-                const hasQuizTab = activeLesson.quiz.length > 0;
-                const effectiveTab: LessonTab =
-                  activeTab === 'visual' && !hasVisualTab
-                    ? 'lesson'
-                    : activeTab === 'quiz' && !hasQuizTab
-                      ? 'lesson'
-                      : activeTab;
-                const tabs: { id: LessonTab; label: string; badge?: string }[] = [
-                  { id: 'lesson', label: 'Lesson' },
-                  ...(hasVisualTab ? [{ id: 'visual' as const, label: 'Visual' }] : []),
-                  ...(hasQuizTab
-                    ? [{ id: 'quiz' as const, label: 'Quiz', badge: 'Optional' }]
-                    : []),
-                  { id: 'overview', label: 'Overview' },
-                ];
-                return (
-                  <>
-                    <div
-                      role="tablist"
-                      aria-label="Lesson sections"
-                      className="no-print flex items-center gap-1 border-b border-[var(--border-subtle)] overflow-x-auto"
+          <header className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+              <span
+                className={`px-2 py-0.5 rounded-md font-semibold ${getLevelBadgeClass(
+                  activeLesson.level,
+                )}`}
+              >
+                {activeLesson.level}
+              </span>
+
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[var(--text-muted)]">
+                <Clock className="w-3 h-3" />
+                {activeLesson.estimatedMinutes} min
+              </span>
+
+              {isCompleted && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md badge-emerald font-semibold">
+                  <CheckCircle2 className="w-3 h-3" /> Completed
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <h1
+                title={activeLesson.title}
+                className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] leading-snug"
+              >
+                {activeLesson.shortTitle ?? activeLesson.title}
+              </h1>
+              <p className="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+                {renderKaraoke('subtitle', activeLesson.subtitle)}
+              </p>
+            </div>
+          </header>
+
+          {canPlayLessonAudio && (
+            <div
+              id="lesson-audio"
+              className="no-print scroll-mt-24 panel-card rounded-xl px-4 py-3.5 space-y-3"
+              role="region"
+              aria-label="Listen to lesson audio reader"
+            >
+              <div className="flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
+                      <Headphones className="w-3.5 h-3.5 shrink-0" />
+                      Listen to Lesson
+                    </span>
+                    {useNeuralAudio && audioManifest ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold badge-cyan">
+                        Neural Voice · {audioManifest.voiceLabel}
+                      </span>
+                    ) : (
+                      <span
+                        className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold badge-slate"
+                        title={
+                          preferredVoiceName
+                            ? `Using ${preferredVoiceName}`
+                            : 'Using browser speech synthesis'
+                        }
+                      >
+                        Browser Voice
+                      </span>
+                    )}
+                    {useNeuralAudio && audioDuration > 0 && (
+                      <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                        {formatAudioTime(audioDuration)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div
+                    className="flex flex-wrap items-center gap-1 p-0.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]"
+                    role="group"
+                    aria-label="Playback speed"
+                  >
+                    {TTS_SPEEDS.map((speed) => {
+                      const active = ttsRate === speed;
+                      return (
+                        <button
+                          key={speed}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => handleTtsRateChange(speed)}
+                          className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold transition-colors ${
+                            active
+                              ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm'
+                              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {speed}×
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleTtsPlayPause}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--accent-cyan)] text-slate-950 hover:brightness-110 transition-all"
+                  >
+                    {ttsStatus === 'playing' ? (
+                      <>
+                        <Pause className="w-3.5 h-3.5" />
+                        <span>Pause</span>
+                      </>
+                    ) : ttsStatus === 'paused' ? (
+                      <>
+                        <Play className="w-3.5 h-3.5" />
+                        <span>Resume</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3.5 h-3.5" />
+                        <span>Play Lesson</span>
+                      </>
+                    )}
+                  </button>
+
+                  {showStopButton && (
+                    <button
+                      type="button"
+                      onClick={stopSpeech}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold console-elevated text-[var(--text-primary)] hover:border-[var(--accent-crimson)]/60 transition-colors"
                     >
-                      {tabs.map((tab) => {
-                        const selected = effectiveTab === tab.id;
+                      <Square className="w-3 h-3 fill-current" />
+                      <span>Stop</span>
+                    </button>
+                  )}
+
+                  {useNeuralAudio && activeTimings && (
+                    <button
+                      type="button"
+                      aria-pressed={autoFollow}
+                      onClick={() => setAutoFollow((prev) => !prev)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-semibold border transition-colors ${
+                        autoFollow
+                          ? 'badge-cyan'
+                          : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Auto-follow
+                    </button>
+                  )}
+
+                  {useNeuralAudio && audioEntry && audioEntry.chapters.length > 0 && (
+                    <div
+                      className="flex flex-wrap items-center gap-1.5 sm:ml-auto"
+                      role="group"
+                      aria-label="Lesson audio chapters"
+                    >
+                      {audioEntry.chapters.map((chapter, idx) => {
+                        const isCurrent =
+                          idx === activeChapterIndex &&
+                          (ttsStatus !== 'idle' || audioStarted || audioCurrentTime > 0);
+                        const pillLabel = idx === 0 ? 'Overview' : String(idx);
                         return (
                           <button
-                            key={tab.id}
-                            id={`tab-${tab.id}`}
+                            key={`${chapter.startSec}-${chapter.label}`}
                             type="button"
-                            role="tab"
-                            aria-selected={selected}
-                            aria-controls={`panel-${tab.id}`}
-                            onClick={() => setActiveTab(tab.id)}
-                            className={`relative px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors inline-flex items-center gap-1.5 border-b-2 -mb-px ${
-                              selected
-                                ? 'border-[var(--accent-cyan)] text-[var(--accent-cyan)]'
-                                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            title={chapter.label}
+                            aria-label={`Jump to ${chapter.label} at ${formatAudioTime(chapter.startSec)}`}
+                            aria-pressed={isCurrent}
+                            onClick={() => handleJumpToChapter(chapter.startSec)}
+                            className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold border transition-colors ${
+                              isCurrent
+                                ? 'badge-cyan'
+                                : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/50'
                             }`}
                           >
-                            <span>{tab.label}</span>
-                            {tab.badge && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase tracking-wider badge-slate">
-                                {tab.badge}
-                              </span>
-                            )}
+                            {pillLabel}
                           </button>
                         );
                       })}
                     </div>
-
-                    <div
-                      id="panel-lesson"
-                      role="tabpanel"
-                      aria-labelledby="tab-lesson"
-                      className={effectiveTab === 'lesson' ? 'space-y-10' : 'hidden print:block space-y-10'}
-                    >
-                      {activeLesson.sections.map((section, sIdx) => {
-                        const showEqJump =
-                          activeLesson.diagram === 'sq5-eq-screen' &&
-                          /\b(eq|peq)\b/i.test(section.heading);
-                        const showGenericVisualJump =
-                          Boolean(activeLesson.diagram) &&
-                          activeLesson.diagram !== 'sq5-eq-screen' &&
-                          sIdx === activeLesson.sections.length - 1;
-                        return (
-                          <article key={section.heading} className="space-y-5">
-                            <div className="space-y-3">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-                                  {renderKaraoke(`s${sIdx}-heading`, section.heading)}
-                                </h2>
-
-                                {showEqJump && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setActiveTab('visual')}
-                                    className="no-print inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold badge-cyan hover:brightness-110 transition-all shrink-0"
-                                  >
-                                    <span>Open SQ-5 EQ Screen</span>
-                                    <ArrowRight className="w-3 h-3" />
-                                  </button>
-                                )}
-
-                                {showGenericVisualJump && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setActiveTab('visual')}
-                                    className="no-print inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--accent-cyan)] hover:border-[var(--accent-cyan)]/50 transition-colors shrink-0"
-                                  >
-                                    <span>Open Interactive Visual</span>
-                                    <ArrowRight className="w-3 h-3" />
-                                  </button>
-                                )}
-                              </div>
-
-                              {section.menuPath && section.menuPath.length > 0 && (
-                                <div className="inline-flex flex-wrap items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-mono">
-                                  <Monitor className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0 mr-1" />
-                                  {section.menuPath.map((segment, segIdx) => (
-                                    <span
-                                      key={`${section.heading}-${segment}-${segIdx}`}
-                                      className="inline-flex items-center gap-1.5"
-                                    >
-                                      {segIdx > 0 && (
-                                        <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
-                                      )}
-                                      <span
-                                        className={
-                                          segIdx === section.menuPath!.length - 1
-                                            ? 'px-2 py-0.5 rounded badge-cyan font-semibold'
-                                            : 'text-[var(--text-primary)] font-medium'
-                                        }
-                                      >
-                                        {segment}
-                                      </span>
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-
-                      <p className="text-[15px] text-[var(--text-secondary)] leading-7 whitespace-pre-line">
-                        {renderKaraoke(`s${sIdx}-body`, section.body, true)}
-                      </p>
-
-                      {section.steps && section.steps.length > 0 && (
-                        <ol className="space-y-3">
-                          {section.steps.map((step, stepIdx) => (
-                            <li
-                              key={step.title}
-                              className="panel-card rounded-xl p-4 flex items-start gap-3.5"
-                            >
-                              <span className="w-7 h-7 rounded-lg badge-cyan font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                                {stepIdx + 1}
-                              </span>
-                              <div className="space-y-1 min-w-0">
-                                <div className="text-sm font-semibold text-[var(--text-primary)]">
-                                  {renderKaraoke(`s${sIdx}-step-${stepIdx}-title`, step.title)}
-                                </div>
-                                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                                  {renderKaraoke(
-                                    `s${sIdx}-step-${stepIdx}-detail`,
-                                    step.detail,
-                                    true,
-                                  )}
-                                </p>
-                              </div>
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-
-                      {section.specTable && section.specTable.headers.length > 0 && (
-                        <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-                          <table className="w-full text-left border-collapse text-sm">
-                            <thead>
-                              <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-subtle)]">
-                                {section.specTable.headers.map((header) => (
-                                  <th
-                                    key={header}
-                                    className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)] whitespace-nowrap"
-                                  >
-                                    {header}
-                                  </th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[var(--border-subtle)]">
-                              {section.specTable.rows.map((row, rIdx) => (
-                                <tr
-                                  key={`${section.heading}-row-${rIdx}`}
-                                  className="hover:bg-[var(--bg-elevated)]/40 transition-colors"
-                                >
-                                  {row.map((cell, cIdx) => (
-                                    <td
-                                      key={`${section.heading}-cell-${rIdx}-${cIdx}`}
-                                      className={`px-4 py-3 text-xs sm:text-sm leading-relaxed align-top ${
-                                        cIdx === 0
-                                          ? 'font-semibold text-[var(--text-primary)]'
-                                          : 'text-[var(--text-secondary)]'
-                                      }`}
-                                    >
-                                      {cell}
-                                    </td>
-                                  ))}
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-
-                      {section.bulletPoints && section.bulletPoints.length > 0 && (
-                        <ul className="space-y-2.5 pl-1">
-                          {section.bulletPoints.map((pt, bIdx) => (
-                            <li
-                              key={pt}
-                              className="flex items-start gap-3 text-[15px] text-[var(--text-secondary)] leading-7"
-                            >
-                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] mt-3 shrink-0" />
-                              <span>{renderKaraoke(`s${sIdx}-bp-${bIdx}`, pt, true)}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-
-                      {section.inlineVisual && (
-                        <div className="pt-1">
-                          <InlineSectionVisual kind={section.inlineVisual} />
-                        </div>
-                      )}
-
-                      {section.audioDemo && (
-                        <div className="no-print pt-1">
-                          <InlineAudioClip demoId={section.audioDemo} />
-                        </div>
-                      )}
-
-                      <div className="space-y-3">
-                        {section.sq5Tip && (
-                          <div className="rounded-r-lg border-l-2 border-l-[var(--accent-cyan)] bg-[var(--accent-cyan)]/[0.04] px-4 py-3 flex items-start gap-2.5">
-                            <Sparkles className="w-4 h-4 text-[var(--accent-cyan)] shrink-0 mt-0.5" />
-                            <div className="text-sm leading-relaxed space-y-0.5">
-                              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-cyan)]">
-                                SQ-5 Console Tip
-                              </div>
-                              <p className="text-[var(--text-primary)]">
-                                {renderKaraoke(`s${sIdx}-sq5Tip`, section.sq5Tip)}
-                              </p>
-                            </div>
-                          </div>
-                        )}
-
-                        {section.sundayNote && (
-                          <div className="rounded-r-lg border-l-2 border-l-[var(--accent-emerald)] bg-[var(--accent-emerald)]/[0.04] px-4 py-3 flex items-start gap-2.5">
-                            <Lightbulb className="w-4 h-4 text-[var(--accent-emerald)] shrink-0 mt-0.5" />
-                            <div className="text-sm leading-relaxed space-y-0.5">
-                              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-emerald)]">
-                                Sunday Practice Note
-                              </div>
-                              <p className="text-[var(--text-primary)]">
-                                {renderKaraoke(`s${sIdx}-sundayNote`, section.sundayNote)}
-                              </p>
-                            </div>
-                          </div>
-                        )}
-
-                        {section.commonMistake && (
-                          <div className="rounded-r-lg border-l-2 border-l-[var(--accent-amber)] bg-[var(--accent-amber)]/[0.04] px-4 py-3 flex items-start gap-2.5">
-                            <AlertCircle className="w-4 h-4 text-[var(--accent-amber)] shrink-0 mt-0.5" />
-                            <div className="text-sm leading-relaxed space-y-0.5">
-                              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-amber)]">
-                                Common Mistake to Avoid
-                              </div>
-                              <p className="text-[var(--text-primary)]">
-                                {renderKaraoke(`s${sIdx}-commonMistake`, section.commonMistake)}
-                              </p>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-
-              {activeLesson.relatedMissionId && (
-                <section className="no-print panel-card rounded-2xl p-6 border-[var(--accent-cyan)]/40 bg-gradient-to-br from-[var(--bg-surface)] to-[var(--bg-elevated)] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-                  <div className="space-y-1.5">
-                    <div className="inline-flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
-                      <Sliders className="w-3.5 h-3.5" />
-                      <span>Hands-On Simulator Lab</span>
-                      {relatedMission && (
-                        <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
-                          {relatedMission.difficulty} · {relatedMission.steps.length} Steps
-                        </span>
-                      )}
-                      {progress.completedMissions.includes(activeLesson.relatedMissionId) && (
-                        <span className="inline-flex items-center gap-1 text-[var(--accent-emerald)]">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Lab Done
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="text-lg font-bold text-[var(--text-primary)]">
-                      {relatedMission ? relatedMission.title : 'Apply This Lesson on the Console'}
-                    </h3>
-                    <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                      {relatedMission
-                        ? relatedMission.brief
-                        : 'Jump directly into the interactive SQ-5 Simulator with this lesson’s lab pre-loaded.'}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onLaunchMission(activeLesson.relatedMissionId!, {
-                        id: activeLesson.id,
-                        title: activeLesson.title,
-                        track: activeLesson.track,
-                      })
-                    }
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-[var(--accent-cyan)] text-slate-950 hover:brightness-110 transition-all shrink-0 shadow-sm"
-                  >
-                    <span>Practice This on the SQ-5 Simulator</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </section>
-              )}
-
-              <div className="no-print pt-6 border-t border-[var(--border-subtle)] flex flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => toggleLessonComplete(activeLesson.id)}
-                    className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors shrink-0 ${
-                      isCompleted
-                        ? 'badge-emerald hover:brightness-105'
-                        : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60'
-                    }`}
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>{isCompleted ? 'Lesson Completed' : 'Mark Lesson Complete'}</span>
-                  </button>
-                  {hasQuizTab && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('quiz')}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-cyan)] transition-colors"
-                    >
-                      <span>Optional Quiz</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-                  {prevLesson ? (
-                    <button
-                      type="button"
-                      onClick={() => selectLesson(prevLesson.id)}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl panel-card hover:border-[var(--accent-cyan)]/60 text-xs font-semibold text-[var(--text-primary)] min-w-0 sm:max-w-[48%]"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{prevLesson.shortTitle ?? prevLesson.title}</span>
-                    </button>
-                  ) : (
-                    <div />
-                  )}
-
-                  {nextLesson && (
-                    <button
-                      type="button"
-                      onClick={() => selectLesson(nextLesson.id)}
-                      className="inline-flex items-center justify-end gap-2 px-4 py-2.5 rounded-xl badge-cyan hover:brightness-110 text-xs font-semibold min-w-0 sm:max-w-[48%]"
-                    >
-                      <span className="truncate">Next: {nextLesson.shortTitle ?? nextLesson.title}</span>
-                      <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                    </button>
                   )}
                 </div>
               </div>
+
+              {useNeuralAudio && audioEntry ? (
+                <div className="space-y-1.5">
+                  <input
+                    type="range"
+                    min={0}
+                    max={audioDuration > 0 ? audioDuration : 1}
+                    step={0.1}
+                    value={Math.min(audioCurrentTime, audioDuration > 0 ? audioDuration : 1)}
+                    disabled={audioDuration <= 0}
+                    aria-label="Seek lesson audio"
+                    onChange={(e) => handleSeekAudio(Number(e.target.value))}
+                    className="w-full h-1.5 rounded-full accent-[var(--accent-cyan)] cursor-pointer disabled:cursor-not-allowed"
+                  />
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                    <span className="truncate">
+                      {ttsStatus === 'playing'
+                        ? `Playing: ${activeChapter?.label ?? activeLesson.title}`
+                        : ttsStatus === 'paused'
+                          ? `Paused: ${activeChapter?.label ?? activeLesson.title}`
+                          : activeChapter
+                            ? `Ready · ${activeChapter.label}`
+                            : `Ready · ${audioEntry.chapters.length} chapters`}
+                    </span>
+                    <span className="font-mono shrink-0 text-[var(--text-secondary)]">
+                      {formatAudioTime(audioCurrentTime)} / {formatAudioTime(audioDuration)}
+                    </span>
+                  </div>
+                  {activeTimings && (
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Right-click any word in the lesson to start audio from that point.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+                    <span className="truncate">
+                      {ttsStatus === 'idle'
+                        ? `Ready · ${speechChunks.length} segments (overview, sections, steps & SQ-5 tips)`
+                        : `${ttsStatus === 'paused' ? 'Paused' : 'Reading'}: ${activeChunk?.label ?? ''}`}
+                    </span>
+                    <span className="font-mono shrink-0">
+                      {ttsStatus === 'idle'
+                        ? `0 / ${speechChunks.length}`
+                        : `${ttsChunkIndex + 1} / ${speechChunks.length}`}
+                    </span>
+                  </div>
+                  <div className="w-full h-1 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                    <div
+                      className="h-full bg-[var(--accent-cyan)] transition-all duration-300"
+                      style={{ width: `${ttsProgressPct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-10">
+            {activeLesson.sections.map((section, sIdx) => (
+              <article key={section.heading} className="space-y-5">
+                <div className="space-y-3">
+                  <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+                    {renderKaraoke(`s${sIdx}-heading`, section.heading)}
+                  </h2>
+
+                  {section.menuPath && section.menuPath.length > 0 && (
+                    <div className="inline-flex flex-wrap items-center gap-1.5 px-3 py-2 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-mono">
+                      <Monitor className="w-3.5 h-3.5 text-[var(--accent-cyan)] shrink-0 mr-1" />
+                      {section.menuPath.map((segment, segIdx) => (
+                        <span
+                          key={`${section.heading}-${segment}-${segIdx}`}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          {segIdx > 0 && (
+                            <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                          )}
+                          <span
+                            className={
+                              segIdx === section.menuPath!.length - 1
+                                ? 'px-2 py-0.5 rounded badge-cyan font-semibold'
+                                : 'text-[var(--text-primary)] font-medium'
+                            }
+                          >
+                            {segment}
+                          </span>
+                        </span>
+                      ))}
                     </div>
+                  )}
+                </div>
 
-                    {hasVisualTab && activeLesson.diagram && (
-                      <div
-                        id="panel-visual"
-                        role="tabpanel"
-                        aria-labelledby="tab-visual"
-                        className={effectiveTab === 'visual' ? 'space-y-3' : 'hidden print:block space-y-3'}
-                      >
-                        {activeLesson.diagramTip && (
-                          <p className="no-print flex items-center gap-1.5 text-xs text-[var(--text-muted)] px-1">
-                            <MousePointerClick className="w-3.5 h-3.5 text-[var(--accent-amber)] shrink-0" />
-                            <span>{activeLesson.diagramTip}</span>
-                          </p>
-                        )}
-                        <InteractiveDiagrams kind={activeLesson.diagram} />
-                      </div>
-                    )}
+                <p className="text-[15px] text-[var(--text-secondary)] leading-7 whitespace-pre-line">
+                  {renderKaraoke(`s${sIdx}-body`, section.body, true)}
+                </p>
 
-                    {hasQuizTab && (
-                      <div
-                        id="panel-quiz"
-                        role="tabpanel"
-                        aria-labelledby="tab-quiz"
-                        className={effectiveTab === 'quiz' ? 'space-y-6' : 'hidden print:block space-y-6'}
+                {section.steps && section.steps.length > 0 && (
+                  <ol className="space-y-3">
+                    {section.steps.map((step, stepIdx) => (
+                      <li
+                        key={step.title}
+                        className="panel-card rounded-xl p-4 flex items-start gap-3.5"
                       >
-                  {activeLesson.learningObjectives.length > 0 && (
-                    <details className="no-print rounded-2xl border border-[var(--emerald-border)] bg-[var(--emerald-bg)]/35 group">
-                      <summary className="cursor-pointer select-none list-none px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
-                        <div className="space-y-0.5">
-                          <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--emerald-text)]">
-                            Optional Self-Check
+                        <span className="w-7 h-7 rounded-lg badge-cyan font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                          {stepIdx + 1}
+                        </span>
+                        <div className="space-y-1 min-w-0">
+                          <div className="text-sm font-semibold text-[var(--text-primary)]">
+                            {renderKaraoke(`s${sIdx}-step-${stepIdx}-title`, step.title)}
                           </div>
-                          <span className="text-sm font-semibold text-[var(--text-primary)]">
-                            Can you explain this in one sentence? (Optional warm-up)
-                          </span>
+                          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                            {renderKaraoke(
+                              `s${sIdx}-step-${stepIdx}-detail`,
+                              step.detail,
+                              true,
+                            )}
+                          </p>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[var(--bg-surface)] border border-[var(--emerald-border)] text-[var(--emerald-text)]">
-                            {checkedObjectives.length === activeLesson.learningObjectives.length
-                              ? 'Ready if you want the quiz'
-                              : `${checkedObjectives.length}/${activeLesson.learningObjectives.length} checked`}
-                          </span>
-                          <ChevronDown className="w-4 h-4 text-[var(--text-muted)] transition-transform group-open:rotate-180" />
-                        </div>
-                      </summary>
+                      </li>
+                    ))}
+                  </ol>
+                )}
 
-                      <ul className="px-5 pb-5 pt-2 space-y-2 border-t border-[var(--emerald-border)]/60">
-                        {activeLesson.learningObjectives.map((obj, idx) => {
-                          const checked = checkedObjectives.includes(idx);
-                          return (
-                            <li key={obj}>
-                              <button
-                                type="button"
-                                role="checkbox"
-                                aria-checked={checked}
-                                onClick={() => toggleObjectiveCheck(idx)}
-                                className={`w-full text-left flex items-start gap-2.5 px-3 py-2 rounded-lg border text-xs sm:text-sm transition-colors ${
-                                  checked
-                                    ? 'bg-[var(--bg-surface)] border-[var(--accent-emerald)] text-[var(--text-primary)]'
-                                    : 'bg-[var(--bg-surface)]/70 border-[var(--emerald-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                {section.specTable && section.specTable.headers.length > 0 && (
+                  <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="bg-[var(--bg-elevated)] border-b border-[var(--border-subtle)]">
+                          {section.specTable.headers.map((header) => (
+                            <th
+                              key={header}
+                              className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)] whitespace-nowrap"
+                            >
+                              {header}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border-subtle)]">
+                        {section.specTable.rows.map((row, rIdx) => (
+                          <tr
+                            key={`${section.heading}-row-${rIdx}`}
+                            className="hover:bg-[var(--bg-elevated)]/40 transition-colors"
+                          >
+                            {row.map((cell, cIdx) => (
+                              <td
+                                key={`${section.heading}-cell-${rIdx}-${cIdx}`}
+                                className={`px-4 py-3 text-xs sm:text-sm leading-relaxed align-top ${
+                                  cIdx === 0
+                                    ? 'font-semibold text-[var(--text-primary)]'
+                                    : 'text-[var(--text-secondary)]'
                                 }`}
                               >
-                                <span
-                                  className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 mt-0.5 ${
-                                    checked
-                                      ? 'bg-[var(--accent-emerald)] border-[var(--accent-emerald)] text-slate-950'
-                                      : 'border-[var(--emerald-border)] bg-transparent'
-                                  }`}
-                                >
-                                  {checked && <Check className="w-3 h-3" />}
-                                </span>
-                                <span className={checked ? 'line-through opacity-80' : ''}>{obj}</span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </details>
-                  )}
+                                {cell}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
 
-                  <section className="panel-card rounded-2xl p-6 space-y-6">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <h2 className="text-lg font-semibold text-[var(--text-primary)] flex flex-wrap items-center gap-2">
-                          <HelpCircle className="w-5 h-5 text-[var(--accent-cyan)]" />
-                          <span>
-                            {retryMissedIds && retryMissedIds.length > 0
-                              ? `Retrying Missed Questions (${displayedQuestions.length})`
-                              : 'Knowledge Check'}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider badge-slate">
-                            Optional
-                          </span>
-                        </h2>
-                        <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-                          Completely optional — skip ahead anytime, or score 70%+ to auto-mark this
-                          lesson complete.
+                {section.bulletPoints && section.bulletPoints.length > 0 && (
+                  <ul className="space-y-2.5 pl-1">
+                    {section.bulletPoints.map((pt, bIdx) => (
+                      <li
+                        key={pt}
+                        className="flex items-start gap-3 text-[15px] text-[var(--text-secondary)] leading-7"
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] mt-3 shrink-0" />
+                        <span>{renderKaraoke(`s${sIdx}-bp-${bIdx}`, pt, true)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {section.inlineVisual && (
+                  <div className="pt-1">
+                    <InlineSectionVisual kind={section.inlineVisual} />
+                  </div>
+                )}
+
+                {section.audioDemo && (
+                  <div className="no-print pt-1">
+                    <InlineAudioClip demoId={section.audioDemo} />
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  {section.sq5Tip && (
+                    <div className="rounded-r-lg border-l-2 border-l-[var(--accent-cyan)] bg-[var(--accent-cyan)]/[0.04] px-4 py-3 flex items-start gap-2.5">
+                      <Sparkles className="w-4 h-4 text-[var(--accent-cyan)] shrink-0 mt-0.5" />
+                      <div className="text-sm leading-relaxed space-y-0.5">
+                        <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-cyan)]">
+                          SQ-5 Console Tip
+                        </div>
+                        <p className="text-[var(--text-primary)]">
+                          {renderKaraoke(`s${sIdx}-sq5Tip`, section.sq5Tip)}
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {savedMissedIds.length > 0 && !retryMissedIds && (
+                    </div>
+                  )}
+
+                  {section.sundayNote && (
+                    <div className="rounded-r-lg border-l-2 border-l-[var(--accent-emerald)] bg-[var(--accent-emerald)]/[0.04] px-4 py-3 flex items-start gap-2.5">
+                      <Lightbulb className="w-4 h-4 text-[var(--accent-emerald)] shrink-0 mt-0.5" />
+                      <div className="text-sm leading-relaxed space-y-0.5">
+                        <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-emerald)]">
+                          Sunday Practice Note
+                        </div>
+                        <p className="text-[var(--text-primary)]">
+                          {renderKaraoke(`s${sIdx}-sundayNote`, section.sundayNote)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {section.commonMistake && (
+                    <div className="rounded-r-lg border-l-2 border-l-[var(--accent-amber)] bg-[var(--accent-amber)]/[0.04] px-4 py-3 flex items-start gap-2.5">
+                      <AlertCircle className="w-4 h-4 text-[var(--accent-amber)] shrink-0 mt-0.5" />
+                      <div className="text-sm leading-relaxed space-y-0.5">
+                        <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent-amber)]">
+                          Common Mistake to Avoid
+                        </div>
+                        <p className="text-[var(--text-primary)]">
+                          {renderKaraoke(`s${sIdx}-commonMistake`, section.commonMistake)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {activeLesson.diagram && (
+            <section className="space-y-3 pt-2">
+              {activeLesson.diagramTip && (
+                <p className="no-print flex items-center gap-1.5 text-xs text-[var(--text-muted)] px-1">
+                  <MousePointerClick className="w-3.5 h-3.5 text-[var(--accent-amber)] shrink-0" />
+                  <span>{activeLesson.diagramTip}</span>
+                </p>
+              )}
+              <InteractiveDiagrams kind={activeLesson.diagram} />
+            </section>
+          )}
+
+          {activeLesson.relatedMissionId && (
+            <section className="no-print panel-card rounded-2xl p-6 border-[var(--accent-cyan)]/40 bg-gradient-to-br from-[var(--bg-surface)] to-[var(--bg-elevated)] flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent-cyan)]">
+                  <Sliders className="w-3.5 h-3.5" />
+                  <span>Hands-On Simulator Lab</span>
+                  {relatedMission && (
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                      {relatedMission.difficulty} · {relatedMission.steps.length} Steps
+                    </span>
+                  )}
+                  {progress.completedMissions.includes(activeLesson.relatedMissionId) && (
+                    <span className="inline-flex items-center gap-1 text-[var(--accent-emerald)]">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Lab Done
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-lg font-bold text-[var(--text-primary)]">
+                  {relatedMission ? relatedMission.title : 'Apply This Lesson on the Console'}
+                </h3>
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+                  {relatedMission
+                    ? relatedMission.brief
+                    : 'Jump directly into the interactive SQ-5 Simulator with this lesson’s lab pre-loaded.'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={launchActiveMission}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold bg-[var(--accent-cyan)] text-slate-950 hover:brightness-110 transition-all shrink-0 shadow-sm"
+              >
+                <span>Practice This on the SQ-5 Simulator</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </section>
+          )}
+
+          {hasQuiz && (
+            <div id="lesson-quiz" className="scroll-mt-24 space-y-6 pt-2">
+              {activeLesson.learningObjectives.length > 0 && (
+                <details className="no-print rounded-2xl border border-[var(--emerald-border)] bg-[var(--emerald-bg)]/35 group">
+                  <summary className="cursor-pointer select-none list-none px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--emerald-text)]">
+                        Optional Self-Check
+                      </div>
+                      <span className="text-sm font-semibold text-[var(--text-primary)]">
+                        Can you explain this in one sentence? (Optional warm-up)
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[var(--bg-surface)] border border-[var(--emerald-border)] text-[var(--emerald-text)]">
+                        {checkedObjectives.length === activeLesson.learningObjectives.length
+                          ? 'Ready if you want the quiz'
+                          : `${checkedObjectives.length}/${activeLesson.learningObjectives.length} checked`}
+                      </span>
+                      <ChevronDown className="w-4 h-4 text-[var(--text-muted)] transition-transform group-open:rotate-180" />
+                    </div>
+                  </summary>
+
+                  <ul className="px-5 pb-5 pt-2 space-y-2 border-t border-[var(--emerald-border)]/60">
+                    {activeLesson.learningObjectives.map((obj, idx) => {
+                      const checked = checkedObjectives.includes(idx);
+                      return (
+                        <li key={obj}>
                           <button
                             type="button"
-                            onClick={handleStartRetryMissed}
-                            className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold badge-rose hover:brightness-110 transition-all"
+                            role="checkbox"
+                            aria-checked={checked}
+                            onClick={() => toggleObjectiveCheck(idx)}
+                            className={`w-full text-left flex items-start gap-2.5 px-3 py-2 rounded-lg border text-xs sm:text-sm transition-colors ${
+                              checked
+                                ? 'bg-[var(--bg-surface)] border-[var(--accent-emerald)] text-[var(--text-primary)]'
+                                : 'bg-[var(--bg-surface)]/70 border-[var(--emerald-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
                           >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Retry Missed Questions ({savedMissedIds.length})</span>
+                            <span
+                              className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 mt-0.5 ${
+                                checked
+                                  ? 'bg-[var(--accent-emerald)] border-[var(--accent-emerald)] text-slate-950'
+                                  : 'border-[var(--emerald-border)] bg-transparent'
+                              }`}
+                            >
+                              {checked && <Check className="w-3 h-3" />}
+                            </span>
+                            <span className={checked ? 'line-through opacity-80' : ''}>{obj}</span>
                           </button>
-                        )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </details>
+              )}
+
+              <section className="panel-card rounded-2xl p-6 space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)] flex flex-wrap items-center gap-2">
+                      <HelpCircle className="w-5 h-5 text-[var(--accent-cyan)]" />
+                      <span>
+                        {retryMissedIds && retryMissedIds.length > 0
+                          ? `Retrying Missed Questions (${displayedQuestions.length})`
+                          : 'Knowledge Check'}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider badge-slate">
+                        Optional
+                      </span>
+                    </h2>
+                    <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+                      Completely optional — skip ahead anytime, or score 70%+ to auto-mark this
+                      lesson complete.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {savedMissedIds.length > 0 && !retryMissedIds && (
+                      <button
+                        type="button"
+                        onClick={handleStartRetryMissed}
+                        className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold badge-rose hover:brightness-110 transition-all"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Retry Missed Questions ({savedMissedIds.length})</span>
+                      </button>
+                    )}
+                    {quizSubmitted && (
+                      <div className="px-3.5 py-1.5 rounded-full text-xs font-mono font-bold badge-cyan">
+                        Score: {currentSessionScore} / {displayedQuestions.length}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  {displayedQuestions.map((q, qIdx) => {
+                    const chosen = selectedAnswers[q.id];
+                    return (
+                      <div
+                        key={q.id}
+                        className="console-elevated rounded-xl p-4 sm:p-5 space-y-3.5"
+                      >
+                        <div
+                          id={`quiz-prompt-${q.id}`}
+                          className="text-sm font-semibold text-[var(--text-primary)] leading-snug"
+                        >
+                          {qIdx + 1}. {q.prompt}
+                        </div>
+
+                        <div
+                          role="radiogroup"
+                          aria-labelledby={`quiz-prompt-${q.id}`}
+                          className="space-y-2"
+                        >
+                          {q.options.map((opt, optIdx) => {
+                            const isSelected = chosen === optIdx;
+                            const isCorrect = optIdx === q.correctIndex;
+                            let style =
+                              'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-cyan)]/60 hover:text-[var(--text-primary)]';
+
+                            if (quizSubmitted) {
+                              if (isCorrect) {
+                                style = 'callout-emerald font-semibold';
+                              } else if (isSelected && !isCorrect) {
+                                style = 'callout-rose';
+                              }
+                            } else if (isSelected) {
+                              style =
+                                'bg-[var(--accent-cyan)]/14 border-[var(--accent-cyan)] text-[var(--text-primary)] font-semibold';
+                            }
+
+                            return (
+                              <button
+                                key={`${q.id}-opt-${optIdx}`}
+                                type="button"
+                                role="radio"
+                                aria-checked={isSelected}
+                                disabled={quizSubmitted}
+                                onClick={() =>
+                                  setSelectedAnswers((prev) => ({ ...prev, [q.id]: optIdx }))
+                                }
+                                className={`w-full text-left px-4 py-3 rounded-lg border text-sm transition-all flex items-start gap-3 ${style}`}
+                              >
+                                <span className="font-mono text-xs opacity-70 mt-0.5 shrink-0">
+                                  {String.fromCharCode(65 + optIdx)}.
+                                </span>
+                                <span>{opt}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
                         {quizSubmitted && (
-                          <div className="px-3.5 py-1.5 rounded-full text-xs font-mono font-bold badge-cyan">
-                            Score: {currentSessionScore} / {displayedQuestions.length}
+                          <div className="text-xs sm:text-sm px-3.5 py-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] leading-relaxed">
+                            <span className="font-semibold text-[var(--accent-cyan)] mr-1.5">
+                              Explanation:
+                            </span>
+                            {q.explanation}
                           </div>
                         )}
                       </div>
-                    </div>
+                    );
+                  })}
+                </div>
 
-                  <div className="space-y-4">
-                    {displayedQuestions.map((q, qIdx) => {
-                      const chosen = selectedAnswers[q.id];
-                      return (
-                        <div
-                          key={q.id}
-                          className="console-elevated rounded-xl p-4 sm:p-5 space-y-3.5"
-                        >
-                          <div
-                            id={`quiz-prompt-${q.id}`}
-                            className="text-sm font-semibold text-[var(--text-primary)] leading-snug"
-                          >
-                            {qIdx + 1}. {q.prompt}
-                          </div>
-
-                          <div
-                            role="radiogroup"
-                            aria-labelledby={`quiz-prompt-${q.id}`}
-                            className="space-y-2"
-                          >
-                            {q.options.map((opt, optIdx) => {
-                              const isSelected = chosen === optIdx;
-                              const isCorrect = optIdx === q.correctIndex;
-                              let style =
-                                'bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-cyan)]/60 hover:text-[var(--text-primary)]';
-
-                              if (quizSubmitted) {
-                                if (isCorrect) {
-                                  style = 'callout-emerald font-semibold';
-                                } else if (isSelected && !isCorrect) {
-                                  style = 'callout-rose';
-                                }
-                              } else if (isSelected) {
-                                style =
-                                  'bg-[var(--accent-cyan)]/14 border-[var(--accent-cyan)] text-[var(--text-primary)] font-semibold';
-                              }
-
-                              return (
-                                <button
-                                  key={`${q.id}-opt-${optIdx}`}
-                                  type="button"
-                                  role="radio"
-                                  aria-checked={isSelected}
-                                  disabled={quizSubmitted}
-                                  onClick={() =>
-                                    setSelectedAnswers((prev) => ({ ...prev, [q.id]: optIdx }))
-                                  }
-                                  className={`w-full text-left px-4 py-3 rounded-lg border text-sm transition-all flex items-start gap-3 ${style}`}
-                                >
-                                  <span className="font-mono text-xs opacity-70 mt-0.5 shrink-0">
-                                    {String.fromCharCode(65 + optIdx)}.
-                                  </span>
-                                  <span>{opt}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          {quizSubmitted && (
-                            <div className="text-xs sm:text-sm px-3.5 py-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] leading-relaxed">
-                              <span className="font-semibold text-[var(--accent-cyan)] mr-1.5">
-                                Explanation:
-                              </span>
-                              {q.explanation}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="no-print flex flex-wrap items-center gap-3">
-                    {!quizSubmitted ? (
-                      <>
-                        <button
-                          type="button"
-                          disabled={answeredCount < displayedQuestions.length}
-                          onClick={handleSubmitQuiz}
-                          className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--accent-cyan)] text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 transition-all"
-                        >
-                          Check Answers ({answeredCount}/{displayedQuestions.length})
-                        </button>
-                        {retryMissedIds && (
-                          <button
-                            type="button"
-                            onClick={handleResetFullQuiz}
-                            className="px-4 py-2.5 rounded-xl text-sm font-semibold console-elevated text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60 transition-colors"
-                          >
-                            Show Full Quiz
-                          </button>
-                        )}
-                        {nextLesson ? (
-                          <button
-                            type="button"
-                            onClick={() => selectLesson(nextLesson.id)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold console-elevated text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60 transition-colors"
-                          >
-                            <span>Skip Quiz → Next Lesson</span>
-                          </button>
-                        ) : (
-                          <span className="text-xs text-[var(--text-muted)]">
-                            Continue freely without submitting
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      <>
+                <div className="no-print flex flex-wrap items-center gap-3">
+                  {!quizSubmitted ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={answeredCount < displayedQuestions.length}
+                        onClick={handleSubmitQuiz}
+                        className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--accent-cyan)] text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 transition-all"
+                      >
+                        Check Answers ({answeredCount}/{displayedQuestions.length})
+                      </button>
+                      {retryMissedIds && (
                         <button
                           type="button"
                           onClick={handleResetFullQuiz}
                           className="px-4 py-2.5 rounded-xl text-sm font-semibold console-elevated text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60 transition-colors"
                         >
-                          Retake Full Quiz
+                          Show Full Quiz
                         </button>
-                        {savedMissedIds.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={handleStartRetryMissed}
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold badge-rose hover:brightness-110 transition-all"
-                          >
-                            <RotateCcw className="w-4 h-4" />
-                            <span>Retry Missed Questions ({savedMissedIds.length})</span>
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </section>
-                      </div>
-                    )}
-
-                    <div
-                      id="panel-overview"
-                      role="tabpanel"
-                      aria-labelledby="tab-overview"
-                      className={effectiveTab === 'overview' ? 'space-y-6' : 'hidden print:block space-y-6'}
-                    >
-                      {activeLesson.summaryCard && (
-                        <section className="panel-card rounded-2xl p-5 sm:p-6 space-y-3">
-                          <div className="flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider text-[var(--accent-cyan)]">
-                            <Sparkles className="w-4 h-4 shrink-0" />
-                            <span>5-Minute Quick Card</span>
-                          </div>
-                          <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                            {activeLesson.summaryCard.title}
-                          </h2>
-                          <ul className="space-y-2 text-sm text-[var(--text-secondary)] leading-relaxed">
-                            {activeLesson.summaryCard.points.map((point) => (
-                              <li key={point} className="flex items-start gap-2.5">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] mt-2 shrink-0" />
-                                <span>{point}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </section>
                       )}
-
-                      {activeLesson.learningObjectives.length > 0 && (
-                        <section className="panel-card rounded-2xl p-5 sm:p-6 space-y-3">
-                          <div className="flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-wider text-[var(--accent-emerald)]">
-                            <Target className="w-4 h-4 shrink-0" />
-                            <span>What You&apos;ll Master ({activeLesson.learningObjectives.length})</span>
-                          </div>
-                          <ul className="space-y-2.5">
-                            {activeLesson.learningObjectives.map((obj) => (
-                              <li
-                                key={obj}
-                                className="flex items-start gap-2.5 text-sm text-[var(--text-primary)] leading-relaxed"
-                              >
-                                <span className="w-4 h-4 rounded-full badge-emerald flex items-center justify-center shrink-0 mt-1">
-                                  <Check className="w-2.5 h-2.5" />
-                                </span>
-                                <span>{obj}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </section>
-                      )}
-
-                      <div className="no-print flex flex-wrap items-center gap-3 pt-1">
+                      {nextLesson ? (
                         <button
                           type="button"
-                          onClick={() => window.print()}
-                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold panel-card hover:border-[var(--accent-cyan)]/60 text-[var(--text-primary)] transition-colors"
+                          onClick={() => selectLesson(nextLesson.id)}
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold console-elevated text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60 transition-colors"
                         >
-                          <Printer className="w-4 h-4 text-[var(--accent-cyan)]" />
-                          <span>Print Lesson Sheet</span>
+                          <span>Skip Quiz → Next Lesson</span>
                         </button>
+                      ) : (
+                        <span className="text-xs text-[var(--text-muted)]">
+                          Continue freely without submitting
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleResetFullQuiz}
+                        className="px-4 py-2.5 rounded-xl text-sm font-semibold console-elevated text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60 transition-colors"
+                      >
+                        Retake Full Quiz
+                      </button>
+                      {savedMissedIds.length > 0 && (
                         <button
                           type="button"
-                          onClick={() => setActiveTab('lesson')}
-                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold badge-cyan hover:brightness-110 transition-all"
+                          onClick={handleStartRetryMissed}
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold badge-rose hover:brightness-110 transition-all"
                         >
-                          <span>Start Reading Lesson</span>
-                          <ArrowRight className="w-4 h-4" />
+                          <RotateCcw className="w-4 h-4" />
+                          <span>Retry Missed Questions ({savedMissedIds.length})</span>
                         </button>
-                      </div>
-                    </div>
-                  </>
-                );
-              })()}
-            </>
-          ) : (
-            <div className="panel-card rounded-2xl p-10 text-center space-y-3">
-              <BookOpen className="w-8 h-8 text-[var(--text-muted)] mx-auto" />
-              <p className="text-sm text-[var(--text-secondary)]">
-                Select a lesson from the Course Outline to start learning.
-              </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              </section>
             </div>
           )}
+
+          <div className="no-print pt-6 border-t border-[var(--border-subtle)] flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => toggleLessonComplete(activeLesson.id)}
+                className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors shrink-0 ${
+                  isCompleted
+                    ? 'badge-emerald hover:brightness-105'
+                    : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--accent-cyan)]/60'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{isCompleted ? 'Lesson Completed' : 'Mark Lesson Complete'}</span>
+              </button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              {prevLesson ? (
+                <button
+                  type="button"
+                  onClick={() => selectLesson(prevLesson.id)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl panel-card hover:border-[var(--accent-cyan)]/60 text-xs font-semibold text-[var(--text-primary)] min-w-0 sm:max-w-[48%]"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{prevLesson.shortTitle ?? prevLesson.title}</span>
+                </button>
+              ) : (
+                <div />
+              )}
+
+              {nextLesson && (
+                <button
+                  type="button"
+                  onClick={() => selectLesson(nextLesson.id)}
+                  className="inline-flex items-center justify-end gap-2 px-4 py-2.5 rounded-xl badge-cyan hover:brightness-110 text-xs font-semibold min-w-0 sm:max-w-[48%]"
+                >
+                  <span className="truncate">
+                    Next: {nextLesson.shortTitle ?? nextLesson.title}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
       {activePopover && (
         <div

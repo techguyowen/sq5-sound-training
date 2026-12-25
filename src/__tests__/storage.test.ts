@@ -79,8 +79,6 @@ describe('storage', () => {
     const custom: UserProgress = {
       version: 1,
       theme: 'light',
-      personaSelected: true,
-      experienceMode: 'experienced',
       beginnerLabels: false,
       lastView: 'simulator',
       lastTrack: 'fundamentals',
@@ -122,8 +120,6 @@ describe('storage', () => {
     const custom: UserProgress = {
       version: 1,
       theme: 'light',
-      personaSelected: true,
-      experienceMode: 'all',
       beginnerLabels: true,
       lastView: 'drills',
       lastTrack: 'sq5',
@@ -204,8 +200,6 @@ describe('storage', () => {
     const expectedMigrated: UserProgress = {
       version: 1,
       theme: 'light',
-      personaSelected: false,
-      experienceMode: 'beginner',
       beginnerLabels: true,
       lastView: 'dashboard',
       lastTrack: 'sq5',
@@ -233,6 +227,26 @@ describe('storage', () => {
     mockLocalStorage.setItem(STORAGE_KEY, JSON.stringify(legacyPayload));
     expect(loadProgress()).toEqual(expectedMigrated);
     expect(importProgressJson(JSON.stringify(legacyPayload))).toEqual(expectedMigrated);
+  });
+
+  it('ignores retired experienceMode and personaSelected keys from older saves', () => {
+    const oldSave = {
+      ...DEFAULT_PROGRESS,
+      experienceMode: 'experienced',
+      personaSelected: true,
+    };
+    const serialized = JSON.stringify(oldSave);
+    mockLocalStorage.setItem(STORAGE_KEY, serialized);
+
+    const loaded = loadProgress();
+    expect(loaded).toEqual(DEFAULT_PROGRESS);
+    expect('experienceMode' in loaded).toBe(false);
+    expect('personaSelected' in loaded).toBe(false);
+
+    const imported = importProgressJson(serialized);
+    expect(imported).toEqual(DEFAULT_PROGRESS);
+    expect(imported && 'experienceMode' in imported).toBe(false);
+    expect(imported && 'personaSelected' in imported).toBe(false);
   });
 
   it('sanitizes malformed guidedMode, bookmarkedLessons, and lessonNotes gracefully with safe defaults', () => {

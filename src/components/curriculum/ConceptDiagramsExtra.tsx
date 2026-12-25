@@ -158,7 +158,17 @@ const FADER_TICKS: readonly { db: number; label: string; bold?: boolean }[] = [
   { db: -60, label: '∞' },
 ];
 
-export function ChannelStripAnatomyDiagram() {
+const SIMPLE_STRIP_SENTENCES: Record<StripZoneId, string> = {
+  scribble: 'Color screen showing the channel name, input source (SLK, LOC, or USB), and group color.',
+  mute: 'Red MUTE silences this channel in the room; unlit means it is live.',
+  sel: 'Teal SEL focuses this channel on the touchscreen and top knobs without changing sound.',
+  pafl: 'Amber PAFL sends this channel privately to your headphones, never the room.',
+  pk: 'Red Pk lights at −3 dBFS when the preamp input is close to clipping.',
+  chromatic: 'Color-shifting LED moves from green to yellow for healthy level and orange near clip.',
+  fader: 'Slides this channel louder or quieter; bold 0 is normal speaking Unity.',
+};
+
+export function ChannelStripAnatomyDiagram({ simple = false }: { simple?: boolean } = {}) {
   const [selectedZone, setSelectedZone] = useState<StripZoneId>('mute');
   const [muteMode, setMuteMode] = useState<MuteLedMode>('solid');
   const [demoMeterPct, setDemoMeterPct] = useState<number>(62);
@@ -194,6 +204,154 @@ export function ChannelStripAnatomyDiagram() {
 
   const faderPct = ((faderDb + 60) / 70) * 100;
   const zeroPct = (60 / 70) * 100;
+
+  if (simple) {
+    return (
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+        <div
+          className="w-[152px] shrink-0 rounded-xl border-2 border-slate-600 bg-[#141923] p-2.5 shadow-lg select-none space-y-2"
+          aria-label="Interactive SQ-5 channel strip"
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedZone('scribble')}
+            aria-pressed={selectedZone === 'scribble'}
+            aria-label="LCD Scribble Strip"
+            className={`w-full rounded-md border px-2 py-1.5 text-center transition-all bg-cyan-300 text-slate-950 ${
+              selectedZone === 'scribble'
+                ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-[#141923] border-white'
+                : 'border-cyan-500/80 hover:brightness-105'
+            }`}
+          >
+            <div className="text-[11px] font-bold leading-tight">Pastor</div>
+            <div className="text-[9px] font-mono font-semibold text-slate-800">LOC 1</div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedZone('mute')}
+            aria-pressed={selectedZone === 'mute'}
+            aria-label="Red Mute button"
+            className={`w-full rounded-md border py-1.5 text-xs font-mono font-bold tracking-wider transition-all bg-red-600 border-red-300 text-white ${
+              selectedZone === 'mute'
+                ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-[#141923]'
+                : 'hover:brightness-110'
+            }`}
+          >
+            MUTE
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedZone('sel')}
+            aria-pressed={selectedZone === 'sel'}
+            aria-label="Teal SEL button"
+            className={`w-full rounded-md border py-1.5 text-xs font-mono font-bold tracking-wider transition-all bg-teal-500 border-teal-200 text-slate-950 ${
+              selectedZone === 'sel'
+                ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-[#141923]'
+                : 'hover:brightness-110'
+            }`}
+          >
+            SEL
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSelectedZone('pafl')}
+            aria-pressed={selectedZone === 'pafl'}
+            aria-label="Amber PAFL button"
+            className={`w-full rounded-md border py-1.5 text-xs font-mono font-bold tracking-wider transition-all bg-amber-400 border-amber-200 text-slate-950 ${
+              selectedZone === 'pafl'
+                ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-[#141923]'
+                : 'hover:brightness-110'
+            }`}
+          >
+            PAFL
+          </button>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSelectedZone('pk')}
+              aria-pressed={selectedZone === 'pk'}
+              aria-label="Peak LED"
+              className={`rounded-md border px-1 py-1 bg-[#0b0e14] flex flex-col items-center gap-0.5 transition-all ${
+                selectedZone === 'pk'
+                  ? 'border-cyan-400 ring-2 ring-cyan-400'
+                  : 'border-slate-700 hover:border-slate-500'
+              }`}
+            >
+              <span className="w-2.5 h-2.5 rounded-full bg-red-800 border border-red-300" />
+              <span className="text-[9px] font-mono font-bold text-slate-200">Pk</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedZone('chromatic')}
+              aria-pressed={selectedZone === 'chromatic'}
+              aria-label="Signal meter LED"
+              className={`rounded-md border px-1 py-1 bg-[#0b0e14] flex flex-col items-center gap-0.5 transition-all ${
+                selectedZone === 'chromatic'
+                  ? 'border-cyan-400 ring-2 ring-cyan-400'
+                  : 'border-slate-700 hover:border-slate-500'
+              }`}
+            >
+              <span
+                className="w-2.5 h-2.5 rounded-full border border-white/60"
+                style={{ backgroundColor: chromaticColor }}
+              />
+              <span className="text-[9px] font-mono font-bold text-slate-200">Sig</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSelectedZone('fader')}
+            aria-pressed={selectedZone === 'fader'}
+            aria-label="Motorized fader"
+            className={`w-full rounded-lg border px-2 py-2 bg-[#0d1118] transition-all ${
+              selectedZone === 'fader'
+                ? 'border-cyan-400 ring-2 ring-cyan-400'
+                : 'border-slate-700 hover:border-slate-500'
+            }`}
+          >
+            <div className="relative h-28 flex items-center justify-center">
+              <div className="absolute left-0 inset-y-0.5 flex flex-col justify-between text-[8px] font-mono text-slate-400">
+                <span>10</span>
+                <span className="text-amber-300 font-bold text-[10px]">0</span>
+                <span>∞</span>
+              </div>
+              <div className="relative h-full w-1.5 rounded-full bg-black border border-slate-700">
+                <div
+                  className="absolute -left-3.5 -right-3.5 h-0.5 bg-amber-300"
+                  style={{ bottom: `${zeroPct}%` }}
+                />
+                <div
+                  className="absolute left-1/2 -translate-x-1/2 w-7 h-5 rounded-sm border border-white bg-gradient-to-b from-slate-100 to-slate-300 flex items-center justify-center"
+                  style={{ bottom: `calc(${zeroPct}% - 10px)` }}
+                >
+                  <div className="w-4 h-0.5 bg-slate-950 rounded-full" />
+                </div>
+              </div>
+              <div
+                className="absolute right-0 text-[8px] font-mono font-bold text-amber-300"
+                style={{ bottom: `calc(${zeroPct}% - 5px)` }}
+              >
+                0
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <div className="flex-1 min-w-0 max-w-xs text-center sm:text-left space-y-1.5">
+          <div className="text-sm font-bold text-[var(--text-primary)]">{activeZone.shortLabel}</div>
+          <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+            {SIMPLE_STRIP_SENTENCES[activeZone.id]}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="panel-card rounded-xl p-4 sm:p-5 space-y-4">
@@ -646,8 +804,16 @@ const PANIC_STEPS: readonly PanicStep[] = [
   },
 ];
 
-export function PanicResetFlowDiagram() {
+const SIMPLE_PANIC_SENTENCES: Record<number, string> = {
+  1: 'Layer A brings Pastor, vocals, band, and media back onto the main faders.',
+  2: 'LR switches the faders back to the sanctuary speakers instead of an Aux mix.',
+  3: 'Processing exits patch menus so a stray tap cannot unpatch a stagebox.',
+  4: 'Clearing PAFL puts the main room mix back in your headphones and meter.',
+};
+
+export function PanicResetFlowDiagram({ simple = false }: { simple?: boolean } = {}) {
   const [completed, setCompleted] = useState<number[]>([]);
+  const [selectedStepId, setSelectedStepId] = useState<number>(1);
 
   const allSafe = completed.length === PANIC_STEPS.length;
 
@@ -669,6 +835,144 @@ export function PanicResetFlowDiagram() {
   };
 
   const isDone = (id: number) => completed.includes(id);
+
+  if (simple) {
+    const activeStep = PANIC_STEPS.find((s) => s.id === selectedStepId) ?? PANIC_STEPS[0];
+    const activateSimpleStep = (id: number) => setSelectedStepId(id);
+    const onStepKey = (e: React.KeyboardEvent<SVGGElement>, id: number) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        activateSimpleStep(id);
+      }
+    };
+    const isSel = (id: number) => selectedStepId === id;
+
+    return (
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+        <svg
+          viewBox="0 0 640 164"
+          className="w-full h-auto select-none"
+          role="img"
+          aria-label="SQ-5 desk showing the 4 steps of the panic reset"
+        >
+          <rect x="16" y="10" width="608" height="144" rx="10" fill="var(--bg-elevated)" stroke="var(--border-subtle)" strokeWidth="2" />
+          <rect x="200" y="20" width="210" height="44" rx="6" fill="var(--bg-surface)" stroke="var(--border-subtle)" />
+          <text x="305" y="46" textAnchor="middle" fontSize="9.5" fontWeight="700" fontFamily="monospace" fill="var(--text-muted)">
+            7&quot; Touchscreen
+          </text>
+
+          <g
+            role="button"
+            tabIndex={0}
+            aria-label="Step 1: Layer A"
+            aria-pressed={isSel(1)}
+            onClick={() => activateSimpleStep(1)}
+            onKeyDown={(e) => onStepKey(e, 1)}
+            className="cursor-pointer focus:outline-none"
+          >
+            <rect
+              x="30"
+              y="74"
+              width="72"
+              height="62"
+              rx="6"
+              fill={isSel(1) ? 'var(--cyan-bg)' : 'var(--bg-surface)'}
+              stroke={isSel(1) ? 'var(--accent-cyan)' : 'var(--border-subtle)'}
+              strokeWidth={isSel(1) ? 2.5 : 1.5}
+            />
+            <text x="66" y="96" textAnchor="middle" fontSize="8.5" fontWeight="700" fontFamily="monospace" fill="var(--text-primary)">
+              1. LAYER A
+            </text>
+            <text x="66" y="116" textAnchor="middle" fontSize="13" fontWeight="800" fontFamily="monospace" fill={isSel(1) ? 'var(--cyan-text)' : 'var(--text-muted)'}>
+              A
+            </text>
+          </g>
+
+          <g
+            role="button"
+            tabIndex={0}
+            aria-label="Step 2: LR"
+            aria-pressed={isSel(2)}
+            onClick={() => activateSimpleStep(2)}
+            onKeyDown={(e) => onStepKey(e, 2)}
+            className="cursor-pointer focus:outline-none"
+          >
+            <rect x="502" y="24" width="106" height="118" rx="6" fill="var(--bg-surface)" stroke="var(--border-subtle)" />
+            <rect
+              x="512"
+              y="46"
+              width="86"
+              height="36"
+              rx="5"
+              fill={isSel(2) ? 'var(--cyan-bg)' : 'var(--bg-elevated)'}
+              stroke={isSel(2) ? 'var(--accent-cyan)' : 'var(--border-subtle)'}
+              strokeWidth={isSel(2) ? 2.5 : 1.5}
+            />
+            <text x="555" y="68" textAnchor="middle" fontSize="10" fontWeight="800" fontFamily="monospace" fill={isSel(2) ? 'var(--cyan-text)' : 'var(--text-primary)'}>
+              2. LR
+            </text>
+            <text x="555" y="124" textAnchor="middle" fontSize="7.5" fontFamily="monospace" fill="var(--text-muted)">
+              Mix Select
+            </text>
+          </g>
+
+          <g
+            role="button"
+            tabIndex={0}
+            aria-label="Step 3: Processing"
+            aria-pressed={isSel(3)}
+            onClick={() => activateSimpleStep(3)}
+            onKeyDown={(e) => onStepKey(e, 3)}
+            className="cursor-pointer focus:outline-none"
+          >
+            <rect
+              x="198"
+              y="70"
+              width="104"
+              height="24"
+              rx="4"
+              fill={isSel(3) ? 'var(--cyan-bg)' : 'var(--bg-surface)'}
+              stroke={isSel(3) ? 'var(--accent-cyan)' : 'var(--border-subtle)'}
+              strokeWidth={isSel(3) ? 2.5 : 1.5}
+            />
+            <text x="250" y="85" textAnchor="middle" fontSize="8.5" fontWeight="700" fontFamily="monospace" fill={isSel(3) ? 'var(--cyan-text)' : 'var(--text-primary)'}>
+              3. PROCESSING
+            </text>
+          </g>
+
+          <g
+            role="button"
+            tabIndex={0}
+            aria-label="Step 4: Clear PAFL"
+            aria-pressed={isSel(4)}
+            onClick={() => activateSimpleStep(4)}
+            onKeyDown={(e) => onStepKey(e, 4)}
+            className="cursor-pointer focus:outline-none"
+          >
+            <rect x="116" y="102" width="368" height="40" rx="6" fill="var(--bg-surface)" stroke="var(--border-subtle)" />
+            <rect
+              x="306"
+              y="109"
+              width="124"
+              height="26"
+              rx="5"
+              fill={isSel(4) ? 'var(--cyan-bg)' : 'var(--bg-elevated)'}
+              stroke={isSel(4) ? 'var(--accent-cyan)' : 'var(--border-subtle)'}
+              strokeWidth={isSel(4) ? 2.5 : 1.5}
+            />
+            <text x="368" y="125" textAnchor="middle" fontSize="8.5" fontWeight="700" fontFamily="monospace" fill={isSel(4) ? 'var(--cyan-text)' : 'var(--text-primary)'}>
+              4. CLEAR PAFL
+            </text>
+          </g>
+        </svg>
+
+        <p className="text-sm text-[var(--text-secondary)] leading-relaxed px-1">
+          <strong className="text-[var(--text-primary)]">{activeStep.id}. {activeStep.label}: </strong>
+          {SIMPLE_PANIC_SENTENCES[activeStep.id]}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="panel-card rounded-xl p-4 sm:p-5 space-y-4">
