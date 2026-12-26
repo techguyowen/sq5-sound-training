@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Circle,
   Hand,
-  Layers,
   Plus,
   Radio,
   Settings,
@@ -571,18 +570,27 @@ type EditorLayerId = 'owens' | 'owen-extra' | 'speakers';
 interface SampleDevice {
   id: string;
   label: string;
+  group: 'Input' | 'Aux' | 'Mix';
+  stripeClass: string;
   chipClass: string;
 }
 
 const SAMPLE_DEVICES: readonly SampleDevice[] = [
-  { id: 'pastor', label: 'Pastor', chipClass: 'bg-slate-500 text-white' },
-  { id: 'voc1', label: 'Voc 1', chipClass: 'bg-cyan-400 text-slate-950' },
-  { id: 'voc2', label: 'Voc 2', chipClass: 'bg-cyan-300 text-slate-950' },
-  { id: 'acout1', label: 'Acout1', chipClass: 'bg-emerald-400 text-slate-950' },
-  { id: 'keysl', label: 'KeysL', chipClass: 'bg-slate-100 text-slate-950' },
-  { id: 'bass', label: 'Bass', chipClass: 'bg-slate-500 text-white' },
-  { id: 'pc', label: 'PC', chipClass: 'bg-yellow-300 text-slate-950' },
-  { id: 'drums', label: 'Drums', chipClass: 'bg-amber-400 text-slate-950' },
+  { id: 'voc1', label: 'Voc 1', group: 'Input', stripeClass: 'bg-cyan-400', chipClass: 'bg-cyan-400 text-slate-950' },
+  { id: 'voc2', label: 'Voc 2', group: 'Input', stripeClass: 'bg-cyan-400', chipClass: 'bg-cyan-300 text-slate-950' },
+  { id: 'voc3', label: 'Voc 3', group: 'Input', stripeClass: 'bg-cyan-400', chipClass: 'bg-slate-600 text-white' },
+  { id: 'violin', label: 'Violin <1>', group: 'Input', stripeClass: 'bg-emerald-400', chipClass: 'bg-emerald-400 text-slate-950' },
+  { id: 'acou1', label: 'Acou1<15>', group: 'Input', stripeClass: 'bg-emerald-400', chipClass: 'bg-emerald-400 text-slate-950' },
+  { id: 'keysl', label: 'KeysL<7>', group: 'Input', stripeClass: 'bg-slate-200', chipClass: 'bg-slate-200 text-slate-950' },
+  { id: 'bass', label: 'Bass', group: 'Input', stripeClass: 'bg-slate-400', chipClass: 'bg-slate-600 text-white' },
+  { id: 'imac', label: 'iMac', group: 'Input', stripeClass: 'bg-yellow-300', chipClass: 'bg-yellow-300 text-slate-950' },
+  { id: 'white-mic', label: 'White Mic', group: 'Input', stripeClass: 'bg-cyan-300', chipClass: 'bg-slate-200 text-slate-950' },
+  { id: 'pastor', label: 'Pastor', group: 'Input', stripeClass: 'bg-slate-500', chipClass: 'bg-slate-600 text-white' },
+  { id: 'pc', label: 'PC', group: 'Aux', stripeClass: 'bg-yellow-300', chipClass: 'bg-yellow-300 text-slate-950' },
+  { id: 'st3', label: 'ST 3', group: 'Aux', stripeClass: 'bg-slate-400', chipClass: 'bg-slate-500 text-white' },
+  { id: 'voc-rev', label: 'Voc Reverb', group: 'Aux', stripeClass: 'bg-slate-400', chipClass: 'bg-slate-500 text-white' },
+  { id: 'sub', label: 'Sub', group: 'Mix', stripeClass: 'bg-slate-400', chipClass: 'bg-slate-500 text-white' },
+  { id: 'house', label: 'HouseStereo', group: 'Mix', stripeClass: 'bg-orange-400', chipClass: 'bg-orange-400 text-slate-950' },
 ];
 
 type LayerSlot =
@@ -599,17 +607,18 @@ const INITIAL_LAYER_SLOTS: Record<EditorLayerId, LayerSlot[]> = {
   owens: [
     { kind: 'device', key: 'voc1', deviceId: 'voc1' },
     { kind: 'device', key: 'voc2', deviceId: 'voc2' },
-    { kind: 'spacer', key: 'sp-w1' },
-    { kind: 'device', key: 'acout1', deviceId: 'acout1' },
+    { kind: 'device', key: 'acou1', deviceId: 'acou1' },
     { kind: 'device', key: 'keysl', deviceId: 'keysl' },
+    { kind: 'device', key: 'violin', deviceId: 'violin' },
     { kind: 'device', key: 'bass', deviceId: 'bass' },
-    { kind: 'device', key: 'drums', deviceId: 'drums' },
+    { kind: 'device', key: 'pc', deviceId: 'pc' },
+    { kind: 'device', key: 'pastor', deviceId: 'pastor' },
   ],
   'owen-extra': [
-    { kind: 'device', key: 'voc2', deviceId: 'voc2' },
-    { kind: 'device', key: 'acout1', deviceId: 'acout1' },
+    { kind: 'device', key: 'voc3', deviceId: 'voc3' },
+    { kind: 'device', key: 'imac', deviceId: 'imac' },
     { kind: 'spacer', key: 'sp-a1' },
-    { kind: 'device', key: 'pc', deviceId: 'pc' },
+    { kind: 'device', key: 'white-mic', deviceId: 'white-mic' },
   ],
   speakers: [
     { kind: 'device', key: 'pastor', deviceId: 'pastor' },
@@ -699,134 +708,171 @@ export function MixingStationLayerEditorDiagram({ simple = false }: MixingStatio
   };
 
   return (
-    <div className={`panel-card rounded-xl ${simple ? 'p-3 space-y-2.5' : 'p-4 space-y-3'}`}>
-      {/* Header + Layer Picker */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Layers className="w-4 h-4 text-[var(--accent-cyan)] shrink-0" />
-          <span className="text-sm font-bold text-[var(--text-primary)]">Layer Editor</span>
-        </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Choose layer to edit">
-          {(['owens', 'owen-extra', 'speakers'] as const).map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => handleSelectLayer(id)}
-              aria-pressed={layerId === id}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
-                layerId === id
-                  ? id === 'owens'
-                    ? 'badge-emerald'
-                    : 'bg-[var(--cyan-bg)] border-[var(--accent-cyan)] text-[var(--cyan-text)]'
-                  : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {LAYER_LABELS[id]}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {layerId === 'speakers' && (
-        <div className="badge-amber px-2.5 py-1.5 rounded-md text-xs leading-snug">
-          <span className="font-semibold">Fixed layer:</span> leave reference layers alone and edit{' '}
-          <span className="font-semibold">OWENS LAYER</span> or{' '}
-          <span className="font-semibold">OWEN Extra</span> week to week.
-        </div>
-      )}
-
-      {/* Toggle Sample Devices On/Off */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] font-mono uppercase text-[var(--text-muted)] mr-1">
-          Channels:
-        </span>
-        {SAMPLE_DEVICES.map((dev) => {
-          const included = activeDeviceIds.has(dev.id);
-          return (
-            <button
-              key={dev.id}
-              type="button"
-              onClick={() => toggleDevice(dev.id)}
-              aria-pressed={included}
-              className={`px-2 py-0.5 rounded text-xs font-semibold border transition-all ${
-                included
-                  ? `${dev.chipClass} border-transparent shadow-sm`
-                  : 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] opacity-70 hover:opacity-100'
-              }`}
-            >
-              {included ? '✓ ' : '+ '}
-              {dev.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Live Tablet Layer Strip Preview */}
-      <div className="rounded-lg border border-[#2a3140] bg-[#0b0e14] p-2 overflow-x-auto">
-        {slots.length === 0 ? (
-          <div className="h-[88px] flex items-center justify-center text-xs text-slate-400">
-            Tap any channel above to place it on this layer.
+    <div className={`panel-card rounded-xl ${simple ? 'p-2.5 space-y-2' : 'p-3.5 space-y-2.5'}`}>
+      {/* Authentic Mixing Station Layer Setup Frame */}
+      <div className="rounded-xl border border-[#2b3240] bg-[#0b1018] text-slate-100 p-2 space-y-2 shadow-inner">
+        {/* Top App Bar: < Layer Setup / Overview + + undo */}
+        <div className="flex items-center justify-between border-b border-[#1f2938] pb-1.5">
+          <div className="flex items-center gap-1.5">
+            <ChevronLeft className="w-3.5 h-3.5 text-slate-400" />
+            <div className="leading-tight">
+              <div className="text-[11px] font-bold text-white">Layer Setup</div>
+              <div className="text-[9px] text-slate-400">Overview</div>
+            </div>
           </div>
-        ) : (
-          <div
-            className={`flex gap-1.5 ${fitChannels ? 'w-full' : 'w-max'}`}
-            style={{ minHeight: simple ? '84px' : '104px' }}
-          >
-            {slots.map((slot, idx) => {
-              const isSelected = idx === effectiveIndex;
-              if (slot.kind === 'spacer') {
-                return (
-                  <button
-                    key={slot.key}
-                    type="button"
-                    onClick={() => setSelectedKey(slot.key)}
-                    aria-pressed={isSelected}
-                    className={`${
-                      fitChannels ? 'flex-[0.55] min-w-[36px]' : 'w-10 shrink-0'
-                    } rounded border border-dashed flex flex-col items-center justify-center text-[9px] font-mono transition-all ${
-                      isSelected
-                        ? 'border-cyan-400 bg-cyan-500/15 text-cyan-200 ring-1 ring-cyan-400'
-                        : 'border-slate-600 bg-[#121620] text-slate-500 hover:border-slate-400'
-                    }`}
-                  >
-                    <span>GAP</span>
-                  </button>
-                );
-              }
 
-              const dev = SAMPLE_DEVICES.find((d) => d.id === slot.deviceId);
-              if (!dev) return null;
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Choose layer to edit">
+            {(['owens', 'owen-extra', 'speakers'] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleSelectLayer(id)}
+                aria-pressed={layerId === id}
+                className={`px-2 py-0.5 rounded text-[10px] font-semibold border transition-colors ${
+                  layerId === id
+                    ? id === 'owens'
+                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                      : id === 'owen-extra'
+                        ? 'bg-blue-500/20 border-blue-400 text-blue-200'
+                        : 'bg-amber-500/20 border-amber-400 text-amber-200'
+                    : 'bg-[#151c27] border-[#293446] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {LAYER_LABELS[id]}
+              </button>
+            ))}
+          </div>
+        </div>
 
-              return (
-                <button
-                  key={slot.key}
-                  type="button"
-                  onClick={() => setSelectedKey(slot.key)}
-                  aria-pressed={isSelected}
-                  className={`${
-                    fitChannels ? 'flex-1 min-w-[54px]' : 'w-[74px] shrink-0'
-                  } rounded bg-[#171c27] border p-1.5 flex flex-col items-center justify-between transition-all ${
-                    isSelected
-                      ? 'border-cyan-400 ring-2 ring-cyan-400/60'
-                      : 'border-[#293244] hover:border-slate-500'
-                  }`}
-                >
-                  <div className="w-full h-1.5 rounded-full bg-[#0c1017] overflow-hidden">
-                    <div className="w-2/3 h-full bg-emerald-500/80" />
-                  </div>
-                  <div className="w-0.5 flex-1 bg-slate-600 my-1 relative flex items-center justify-center">
-                    <span className="w-4 h-2 rounded-[2px] bg-slate-200 border border-slate-900" />
-                  </div>
-                  <span
-                    className={`w-full text-center rounded px-1 py-0.5 text-[10px] font-extrabold truncate ${dev.chipClass}`}
-                  >
-                    {dev.label}
-                  </span>
-                </button>
-              );
-            })}
+        {/* Metadata Row matching tablet: Name / Target Mix / Color Mode */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] text-slate-300">
+          <div className="flex items-center gap-1">
+            <span className="text-slate-400">Name:</span>
+            <span className="px-1.5 py-0.5 rounded bg-[#e8edf5] text-slate-900 font-bold">
+              {LAYER_LABELS[layerId]}
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-400">Target Mix:</span>
+            <span className="px-1.5 py-0.5 rounded bg-[#7c94b5] text-white font-semibold">Any ▾</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-slate-400">Color Mode:</span>
+            <span className="px-1.5 py-0.5 rounded bg-[#7c94b5] text-white font-semibold">Fixed ▾</span>
+            <span className="px-1.5 py-0.5 rounded bg-blue-950/70 border border-blue-500 text-blue-300 font-semibold">
+              Blue Inv
+            </span>
+          </div>
+        </div>
+
+        {layerId === 'speakers' && (
+          <div className="bg-amber-500/15 border border-amber-400/50 text-amber-200 px-2 py-1 rounded text-[11px] leading-snug">
+            <span className="font-semibold">Fixed layer:</span> leave reference layers alone and edit{' '}
+            <span className="font-semibold">OWENS LAYER</span> or{' '}
+            <span className="font-semibold">OWEN Extra</span> week to week.
           </div>
         )}
+
+        {/* Categorized Selector Grid: Input / Aux / Mix (matching real Layer Setup photo) */}
+        <div className="space-y-1.5 max-h-[168px] overflow-y-auto pr-0.5">
+          {(['Input', 'Aux', 'Mix'] as const).map((groupName) => {
+            const items = SAMPLE_DEVICES.filter((d) => d.group === groupName);
+            return (
+              <div key={groupName} className="space-y-1">
+                <div className="text-[9px] font-semibold text-slate-400">{groupName}</div>
+                <div className="flex flex-wrap gap-1">
+                  {items.map((dev) => {
+                    const included = activeDeviceIds.has(dev.id);
+                    return (
+                      <button
+                        key={dev.id}
+                        type="button"
+                        onClick={() => toggleDevice(dev.id)}
+                        aria-pressed={included}
+                        className={`relative overflow-hidden rounded-[3px] pl-2 pr-2 py-1 text-[10px] font-bold border transition-all min-w-[60px] text-center ${
+                          included
+                            ? 'bg-[#161e29] border-emerald-400 text-white shadow-[0_0_0_1px_rgba(52,211,153,0.35)]'
+                            : 'bg-[#6e84a3] border-[#839aba]/60 text-white hover:bg-[#7d95b5]'
+                        }`}
+                      >
+                        <span
+                          className={`absolute left-0 top-0 bottom-0 w-1 ${dev.stripeClass}`}
+                          aria-hidden="true"
+                        />
+                        {dev.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Bottom Order Strip: "Drag to change order / remove." + "X of 40" */}
+        <div className="border-t border-[#1f2938] pt-1.5 space-y-1">
+          <div className="text-center leading-tight">
+            <div className="text-[9px] text-slate-300 font-medium">
+              Drag to change order / remove.
+            </div>
+            <div className="text-[9px] font-mono text-slate-400">{slots.length} of 40</div>
+          </div>
+
+          <div className="rounded bg-[#070a0f] border border-[#1d2635] p-1.5 overflow-x-auto">
+            {slots.length === 0 ? (
+              <div className="h-[40px] flex items-center justify-center text-[11px] text-slate-400">
+                Tap any tile above to add it to this layer.
+              </div>
+            ) : (
+              <div className={`flex gap-1 ${fitChannels ? 'w-full' : 'w-max'}`}>
+                {slots.map((slot, idx) => {
+                  const isSelected = idx === effectiveIndex;
+                  if (slot.kind === 'spacer') {
+                    return (
+                      <button
+                        key={slot.key}
+                        type="button"
+                        onClick={() => setSelectedKey(slot.key)}
+                        aria-pressed={isSelected}
+                        className={`${
+                          fitChannels ? 'flex-[0.6] min-w-[34px]' : 'w-10 shrink-0'
+                        } rounded border border-dashed py-1.5 flex flex-col items-center justify-center text-[8px] font-mono transition-all ${
+                          isSelected
+                            ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400'
+                            : 'border-slate-600 bg-[#121620] text-slate-500 hover:border-slate-400'
+                        }`}
+                      >
+                        <span>GAP</span>
+                      </button>
+                    );
+                  }
+
+                  const dev = SAMPLE_DEVICES.find((d) => d.id === slot.deviceId);
+                  if (!dev) return null;
+
+                  return (
+                    <button
+                      key={slot.key}
+                      type="button"
+                      onClick={() => setSelectedKey(slot.key)}
+                      aria-pressed={isSelected}
+                      className={`${
+                        fitChannels ? 'flex-1 min-w-[48px]' : 'w-[64px] shrink-0'
+                      } rounded-[3px] px-1 py-1 text-center leading-tight transition-all border ${dev.chipClass} ${
+                        isSelected
+                          ? 'border-white ring-2 ring-cyan-400/80'
+                          : 'border-black/25 hover:brightness-110'
+                      }`}
+                    >
+                      <div className="text-[9px] font-extrabold truncate">{dev.label}</div>
+                      <div className="text-[8px] font-mono opacity-85">Any</div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Action Controls Bar */}
@@ -884,8 +930,7 @@ export function MixingStationLayerEditorDiagram({ simple = false }: MixingStatio
 
       {/* 1-Line Real Gesture Reminder */}
       <p className="text-sm text-[var(--text-secondary)] leading-snug">
-        On the tablet: press-and-hold any layer button (or{' '}
-        <span className="font-semibold text-[var(--text-primary)]">Gear → Layers → Edit</span>).
+        Dark tile with green border = on this layer. Drag bottom tiles to reorder or remove.
       </p>
     </div>
   );
