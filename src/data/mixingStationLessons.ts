@@ -60,7 +60,7 @@ export const MIXING_STATION_LESSONS: Lesson[] = [
         bulletPoints: [
           'Weekly vs. fixed layers: edit OWENS LAYER (main Sunday mix) and OWEN Extra (overflow); Speakers, PreSvc & Sermon, Worship Music, Acoustic Set, Choir/Ensemble, Drums, Band, and Sub Sends stay fixed.',
           'Leave Groups (DO NOT TOUCH) alone during service because it holds hidden audio bus routing.',
-          'Five blue mute keys silence Vocals, Band, Drums, Computers, and Pastor/Etc in a single tap.',
+          'Five blue VCA keys toggle Vocals, Band, Drums, Computers, and Pastor/Etc — lit blue means ON.',
         ],
         sundayNote:
           'Skip the blue Service Start/Stop button because it is unreliable; fade walk-in music and unmute channels manually.',
@@ -310,11 +310,11 @@ export const MIXING_STATION_LESSONS: Lesson[] = [
         body: 'Mute Groups silence a whole band section in one touch without disturbing fader levels. Because Mute Groups run inside the SQ-5 engine, they require a live connection to the console.',
         bulletPoints: [
           'Two-finger double-tap anywhere on the mixer to open the Mute Groups popup fast.',
-          'On Sunday, tap the five blue right-side keys: Vocals, Band, Drums, Computers, and Pastor/Etc.',
+          'On Sunday, tap the five blue right-side VCA keys: Vocals, Band, Drums, Computers, and Pastor/Etc. Lit blue means ON.',
           'A flashing red MUTE light on a strip means a parent Mute Group or DCA is holding it silent.',
         ],
         sundayNote:
-          'If a mic will not unmute on its strip, check the five blue right-side mute keys first.',
+          'If a mic will not unmute on its strip, check that its blue right-side VCA key is lit ON first.',
       },
     ],
     quiz: [

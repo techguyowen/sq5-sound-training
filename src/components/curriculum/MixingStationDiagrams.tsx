@@ -76,9 +76,9 @@ const TABLET_ZONE_INFO = {
       'Edit OWENS LAYER week to week (OWEN Extra is overflow); leave the other fixed layers alone.',
   },
   'group-mutes': {
-    label: '5 Blue Group Mutes',
+    label: '5 Blue VCA Buttons',
     sentence:
-      'Silences an entire section (Vocals, Band, Drums, Computers, or Pastor/Etc) at once — lit blue means muted.',
+      'Turns an entire section (Vocals, Band, Drums, Computers, or Pastor/Etc) on or off — lit blue means ON, dim means muted.',
   },
 } satisfies Record<TabletZoneId, TabletZoneInfo>;
 
@@ -193,7 +193,13 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
   const [activeSend, setActiveSend] = useState<string | null>(null);
   const [musiciansMuted, setMusiciansMuted] = useState(false);
   const [mutedStrips, setMutedStrips] = useState<Record<string, boolean>>({ pc: true });
-  const [mutedGroups, setMutedGroups] = useState<Record<string, boolean>>({ Computers: true });
+  const [activeVcas, setActiveVcas] = useState<Record<string, boolean>>({
+    Vocals: true,
+    Band: true,
+    Drums: true,
+    Computers: true,
+    'Pastor/Etc': true,
+  });
 
   const activeInfo = TABLET_ZONE_INFO[selectedZone];
   const zoneRing = (zone: TabletZoneId) =>
@@ -493,13 +499,13 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                 })}
               </div>
 
-              {/* Bottom Half: 5 Solid Blue Group Mute Buttons */}
+              {/* Bottom Half: 5 Solid Blue VCA Buttons (lit blue = ON) */}
               <div
                 onClick={() => setSelectedZone('group-mutes')}
                 className={`flex-1 rounded-md bg-[#141923] border border-[#293244] p-1 grid grid-cols-1 gap-0.5 cursor-pointer transition-shadow ${zoneRing('group-mutes')}`}
               >
                 {BLUE_MUTE_GROUPS.map((group) => {
-                  const isMuted = Boolean(mutedGroups[group]);
+                  const isOn = Boolean(activeVcas[group]);
                   return (
                     <button
                       key={group}
@@ -507,13 +513,13 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedZone('group-mutes');
-                        setMutedGroups((prev) => ({ ...prev, [group]: !prev[group] }));
+                        setActiveVcas((prev) => ({ ...prev, [group]: !prev[group] }));
                       }}
-                      aria-pressed={isMuted}
+                      aria-pressed={isOn}
                       className={`w-full text-center px-1 py-[1px] rounded text-[8px] font-bold truncate leading-tight transition-colors ${
-                        isMuted
-                          ? 'bg-blue-500 text-white ring-1 ring-white/80'
-                          : 'bg-blue-700/85 hover:bg-blue-600 text-blue-50'
+                        isOn
+                          ? 'bg-blue-500 text-white ring-1 ring-white/80 shadow-[0_0_6px_rgba(59,130,246,0.5)]'
+                          : 'bg-[#1b2434] text-slate-400 border border-[#2f3b52] hover:border-blue-500/50'
                       }`}
                     >
                       {group}
