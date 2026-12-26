@@ -222,8 +222,8 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
       )}
 
       {/* Authentic Dark Android Tablet Frame */}
-      <div className="rounded-xl border border-[#2b3240] bg-[#0b0e14] text-slate-100 p-1.5 shadow-inner overflow-x-auto">
-        <div className="min-w-[600px] space-y-1.5">
+      <div className="rounded-xl border border-[#2b3240] bg-[#0b0e14] text-slate-100 p-1.5 shadow-inner overflow-hidden">
+        <div className="w-full min-w-0 space-y-1.5">
           {/* Top App Bar */}
           <div
             className={`flex items-center justify-between px-2 py-1 rounded-md bg-[#121620] border border-[#232938] transition-shadow ${zoneRing('lr-mix')}`}
@@ -254,14 +254,14 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
           </div>
 
           {/* Top Control Row */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <div
-              className={`flex items-center gap-1 bg-[#141923] border border-[#252c3b] rounded px-1.5 py-1 flex-1 transition-shadow ${zoneRing('sends-etc')}`}
+              className={`flex flex-wrap items-center gap-1 bg-[#141923] border border-[#252c3b] rounded px-1.5 py-1 flex-1 min-w-0 transition-shadow ${zoneRing('sends-etc')}`}
             >
               <button
                 type="button"
                 onClick={() => setSelectedZone('sends-etc')}
-                className="text-[9px] font-mono font-bold text-slate-400 pr-1 whitespace-nowrap"
+                className="text-[9px] font-mono font-bold text-slate-400 pr-0.5 whitespace-nowrap"
               >
                 SENDS/etc. →
               </button>
@@ -276,7 +276,7 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                       setActiveSend((prev) => (prev === btn.label ? null : btn.label));
                     }}
                     aria-pressed={isLit}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors whitespace-nowrap ${
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-semibold transition-colors whitespace-nowrap ${
                       btn.greenBorder
                         ? isLit
                           ? 'bg-emerald-600 text-white border border-emerald-400'
@@ -292,14 +292,16 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
               })}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setSelectedZone('service-start-stop')}
-              aria-pressed={selectedZone === 'service-start-stop'}
-              className={`px-2 py-1 rounded text-[9px] font-semibold bg-[#181b22] text-slate-500 border border-[#272c38] opacity-75 whitespace-nowrap transition-shadow ${zoneRing('service-start-stop')}`}
-            >
-              Service Start/Stop
-            </button>
+            {!simple && (
+              <button
+                type="button"
+                onClick={() => setSelectedZone('service-start-stop')}
+                aria-pressed={selectedZone === 'service-start-stop'}
+                className={`px-1.5 py-1 rounded text-[9px] font-semibold bg-[#181b22] text-slate-500 border border-[#272c38] opacity-75 whitespace-nowrap transition-shadow ${zoneRing('service-start-stop')}`}
+              >
+                Service Start/Stop
+              </button>
+            )}
 
             <button
               type="button"
@@ -308,7 +310,7 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                 setMusiciansMuted((v) => !v);
               }}
               aria-pressed={musiciansMuted}
-              className={`px-2.5 py-1 rounded text-[10px] font-extrabold tracking-tight whitespace-nowrap transition-all ${
+              className={`px-2 py-1 rounded text-[9px] font-extrabold tracking-tight whitespace-nowrap transition-all ${
                 musiciansMuted
                   ? 'bg-fuchsia-500 text-white border border-white shadow-[0_0_10px_rgba(217,70,239,0.65)]'
                   : 'bg-fuchsia-600 hover:bg-fuchsia-500 text-white border border-fuchsia-400'
@@ -320,7 +322,7 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
 
           {/* Main 3-Column Mixing Surface */}
           <div
-            className={`grid grid-cols-[68px_1fr_118px] gap-1.5 ${simple ? 'h-[158px]' : 'h-[232px]'}`}
+            className={`grid grid-cols-[58px_minmax(0,1fr)_96px] gap-1 ${simple ? 'h-[196px]' : 'h-[236px]'}`}
           >
             {/* Far Left: Mains / House (all) Capped IDCA Fader */}
             <div
