@@ -204,7 +204,7 @@ const LANDING_CUES: Partial<Record<string, readonly string[]>> = {
   'ms-tablet-tour': [
     'Check LR Mix top-left before moving faders.',
     'House (all) on the left caps safe room volume.',
-    'Five blue right-side keys mute whole band groups.',
+    'Five blue right-side VCA keys: lit blue means ON.',
     'Skip Service Start/Stop and fade walk-in music manually.',
   ],
   'ms-edit-layers': [

@@ -85,6 +85,7 @@ const TABLET_ZONE_INFO = {
 interface TabletStripDef {
   id: string;
   name: string;
+  chNum: string;
   labelBg: string;
   labelText: string;
   db: string;
@@ -98,31 +99,34 @@ const TABLET_STRIPS: readonly TabletStripDef[] = [
   {
     id: 'voc1',
     name: 'Voc 1',
+    chNum: 'CH 01',
     labelBg: 'bg-cyan-400',
     labelText: 'text-slate-950',
-    db: '0.0',
+    db: '-0.5',
     faderPct: 72,
     meterPct: 68,
     muted: false,
     eqPath: 'M1,11 L5,11 Q9,14 14,10 T24,7 L27,8',
   },
   {
-    id: 'acout1',
-    name: 'Acout1',
+    id: 'acou1',
+    name: 'Acou1<15>',
+    chNum: 'CH 05',
     labelBg: 'bg-emerald-400',
     labelText: 'text-slate-950',
-    db: '-3.5',
-    faderPct: 62,
-    meterPct: 54,
+    db: '-7.4',
+    faderPct: 58,
+    meterPct: 50,
     muted: false,
     eqPath: 'M1,12 L6,10 Q11,15 16,9 T24,8 L27,8',
   },
   {
     id: 'keysl',
-    name: 'KeysL',
-    labelBg: 'bg-slate-100',
+    name: 'KeysL<7>',
+    chNum: 'CH 62',
+    labelBg: 'bg-slate-200',
     labelText: 'text-slate-950',
-    db: '-5.0',
+    db: '-6.2',
     faderPct: 56,
     meterPct: 48,
     muted: false,
@@ -131,21 +135,23 @@ const TABLET_STRIPS: readonly TabletStripDef[] = [
   {
     id: 'bass',
     name: 'Bass',
+    chNum: 'CH 07',
     labelBg: 'bg-slate-500',
     labelText: 'text-white',
-    db: '-4.2',
-    faderPct: 60,
-    meterPct: 62,
+    db: '-11.4',
+    faderPct: 46,
+    meterPct: 56,
     muted: false,
     eqPath: 'M1,8 Q7,6 13,13 T27,10',
   },
   {
     id: 'pc',
     name: 'PC',
+    chNum: 'ST 02',
     labelBg: 'bg-yellow-300',
     labelText: 'text-slate-950',
-    db: '-12',
-    faderPct: 38,
+    db: '-7.2',
+    faderPct: 54,
     meterPct: 26,
     muted: true,
     eqPath: 'M1,10 L27,10',
@@ -153,10 +159,11 @@ const TABLET_STRIPS: readonly TabletStripDef[] = [
   {
     id: 'pastor',
     name: 'Pastor',
+    chNum: 'CH 27',
     labelBg: 'bg-slate-500',
     labelText: 'text-white',
-    db: '+0.5',
-    faderPct: 74,
+    db: '-1.2',
+    faderPct: 70,
     meterPct: 58,
     muted: false,
     eqPath: 'M1,13 L5,10 Q10,14 16,8 T27,9',
@@ -164,11 +171,11 @@ const TABLET_STRIPS: readonly TabletStripDef[] = [
 ];
 
 const SUNDAY_LAYERS = [
+  'Choir/Ensemble',
   'Drums',
   'OWENS LAYER',
   'OWEN Extra',
-  'Speakers',
-  'PreSvc & Sermon',
+  'All (1 of 3)',
 ] as const;
 
 const BLUE_MUTE_GROUPS = [
@@ -188,7 +195,7 @@ const SENDS_BUTTONS = [
 
 export function MixingStationTabletDiagram({ simple = false }: MixingStationDiagramProps) {
   const [selectedZone, setSelectedZone] = useState<TabletZoneId>('lr-mix');
-  const [houseDb, setHouseDb] = useState<number>(0);
+  const [houseDb, setHouseDb] = useState<number>(-4.9);
   const [activeLayer, setActiveLayer] = useState<(typeof SUNDAY_LAYERS)[number]>('OWENS LAYER');
   const [activeSend, setActiveSend] = useState<string | null>(null);
   const [musiciansMuted, setMusiciansMuted] = useState(false);
@@ -241,11 +248,10 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                 setActiveSend(null);
               }}
               aria-pressed={selectedZone === 'lr-mix'}
-              className="flex items-center gap-1.5 text-left"
+              className="flex flex-col leading-none text-left"
             >
-              <span className="text-[11px] font-semibold text-slate-300">Mixer</span>
-              <span className="text-[11px] text-slate-500">/</span>
-              <span className="text-[11px] font-bold text-white border-b-2 border-cyan-400 pb-0.5">
+              <span className="text-[9px] font-semibold text-slate-300">Mixer</span>
+              <span className="text-[11px] font-bold text-white border-b-2 border-cyan-400 pb-[1px]">
                 {activeSend ? activeSend : 'LR Mix'}
               </span>
             </button>
@@ -253,9 +259,11 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
               type="button"
               onClick={() => setSelectedZone('lr-mix')}
               aria-label="Mixing Station Settings gear"
-              className="p-1 rounded hover:bg-slate-800 text-slate-300 hover:text-cyan-300 transition-colors"
+              className="flex items-center gap-1.5 px-1.5 py-0.5 rounded hover:bg-slate-800 text-slate-300 hover:text-cyan-300 transition-colors"
             >
+              <span className="text-[9px] font-mono text-slate-500">ll|</span>
               <Settings className="w-3.5 h-3.5" />
+              <span className="text-[10px] font-bold text-slate-400 leading-none">•••</span>
             </button>
           </div>
 
@@ -328,7 +336,7 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
 
           {/* Main 3-Column Mixing Surface */}
           <div
-            className={`grid grid-cols-[58px_minmax(0,1fr)_96px] gap-1 ${simple ? 'h-[196px]' : 'h-[236px]'}`}
+            className={`grid grid-cols-[58px_minmax(0,1fr)_96px] gap-1 ${simple ? 'h-[214px]' : 'h-[256px]'}`}
           >
             {/* Far Left: Mains / House (all) Capped IDCA Fader */}
             <div
@@ -336,14 +344,10 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
               className={`rounded-md bg-[#141923] border border-[#293244] p-1 flex flex-col items-center justify-between cursor-pointer transition-shadow ${zoneRing('house-all')}`}
             >
               <div className="w-full text-center leading-tight">
-                <div className="text-[8px] font-mono uppercase text-amber-300/90">Mains</div>
-                <div className="text-[9px] font-bold bg-amber-500/20 border border-amber-400/50 text-amber-200 rounded px-0.5 py-0.5 truncate">
-                  House (all)
+                <div className="text-[9px] font-mono font-bold text-cyan-300">
+                  {houseDb > 0 ? `+${houseDb.toFixed(1)}` : houseDb.toFixed(1)}
                 </div>
-              </div>
-
-              <div className="text-[9px] font-mono font-bold text-cyan-300">
-                {houseDb > 0 ? `+${houseDb.toFixed(1)}` : houseDb.toFixed(1)} dB
+                <div className="text-[8px] font-mono uppercase text-amber-300/90">Mains</div>
               </div>
 
               {/* Vertical Capped Fader Track */}
@@ -363,7 +367,7 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                     type="range"
                     min={-10}
                     max={2}
-                    step={0.5}
+                    step={0.1}
                     value={houseDb}
                     aria-label="House (all) capped IDCA fader from -10 to +2 dB"
                     onClick={(e) => e.stopPropagation()}
@@ -376,10 +380,12 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                   />
                 </div>
               </div>
-              <div className="text-[7px] font-mono text-slate-400">CAP +2</div>
+              <div className="w-full text-center text-[7px] font-bold bg-amber-500/20 border border-amber-400/50 text-amber-200 rounded px-0.5 py-0.5 truncate">
+                House (all)
+              </div>
             </div>
 
-            {/* Center: 6 Color-Coded Channel Strips */}
+            {/* Center: 6 Color-Coded Channel Strips (matching live tablet photo order) */}
             <div
               onClick={() => setSelectedZone('channel-strip')}
               className={`grid grid-cols-6 gap-1 rounded-md bg-[#10141d] border border-[#222938] p-1 cursor-pointer transition-shadow ${zoneRing('channel-strip')}`}
@@ -390,9 +396,16 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                 return (
                   <div
                     key={strip.id}
-                    className="rounded bg-[#171c27] border border-[#283042] p-1 flex flex-col items-center justify-between gap-0.5 min-w-0"
+                    className="rounded bg-[#171c27] border border-[#283042] p-0.5 flex flex-col items-center justify-between gap-0.5 min-w-0"
                   >
-                    {/* Solid Red MUTE button */}
+                    {/* 1. Color-coded Channel Label (TOP in Mixing Station photo) */}
+                    <div
+                      className={`w-full text-center rounded-[3px] px-0.5 py-0.5 text-[7px] font-extrabold truncate leading-tight ${strip.labelBg} ${strip.labelText}`}
+                    >
+                      {strip.name}
+                    </div>
+
+                    {/* 2. Solid Red MUTE button */}
                     <button
                       type="button"
                       onClick={(e) => {
@@ -401,7 +414,7 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                         setMutedStrips((prev) => ({ ...prev, [strip.id]: !prev[strip.id] }));
                       }}
                       aria-pressed={isMuted}
-                      className={`w-full rounded-[3px] py-0.5 text-[8px] font-extrabold tracking-wide leading-none ${
+                      className={`w-full rounded-[3px] py-0.5 text-[7px] font-extrabold tracking-wide leading-none ${
                         isMuted
                           ? 'bg-red-600 text-white ring-1 ring-red-300 shadow-[0_0_6px_rgba(220,38,38,0.65)]'
                           : 'bg-red-900/75 text-red-100 border border-red-700/70'
@@ -410,28 +423,29 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                       MUTE
                     </button>
 
-                    {/* Tiny Green Dyn + Green PEQ Curves */}
-                    <div className="w-full grid grid-cols-2 gap-0.5 bg-[#0c1017] rounded px-0.5 py-0.5 border border-[#232b3b]">
-                      <svg viewBox="0 0 18 14" className="w-full h-3" aria-hidden="true">
+                    {/* 3. Mini Green Dyn graph stacked above PEQ curve */}
+                    <div className="w-full flex flex-col gap-[1px] bg-[#0c1017] rounded px-0.5 py-[1px] border border-[#232b3b]">
+                      <svg viewBox="0 0 28 12" className="w-full h-2.5" aria-hidden="true">
+                        <polygon points="1,11 14,3 27,2 27,11" fill="#22c55e" fillOpacity="0.6" />
                         <polyline
-                          points="1,13 9,5 17,3"
+                          points="1,11 14,3 27,2"
                           fill="none"
-                          stroke="#22c55e"
-                          strokeWidth="1.4"
+                          stroke="#4ade80"
+                          strokeWidth="1.2"
                         />
                       </svg>
-                      <svg viewBox="0 0 28 16" className="w-full h-3" aria-hidden="true">
-                        <line x1="1" y1="10" x2="27" y2="10" stroke="#334155" strokeWidth="0.7" />
-                        <path d={strip.eqPath} fill="none" stroke="#4ade80" strokeWidth="1.4" />
+                      <svg viewBox="0 0 28 12" className="w-full h-2.5" aria-hidden="true">
+                        <line x1="1" y1="7" x2="27" y2="7" stroke="#334155" strokeWidth="0.6" />
+                        <path d={strip.eqPath} fill="none" stroke="#4ade80" strokeWidth="1.2" />
                       </svg>
                     </div>
 
-                    {/* dB Number */}
-                    <div className="text-[8px] font-mono text-slate-300 leading-none">
+                    {/* 4. dB Readout */}
+                    <div className="text-[7px] font-mono text-slate-300 leading-none">
                       {strip.db}
                     </div>
 
-                    {/* Fader + Green/Amber Meter */}
+                    {/* 5. Fader + Vertical Meter on RIGHT */}
                     <div className="flex-1 w-full flex items-stretch justify-center gap-1 py-0.5 min-h-[42px]">
                       <div className="relative w-3.5 flex items-center justify-center">
                         <div className="w-0.5 h-full bg-slate-600 rounded" />
@@ -452,11 +466,9 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                       </div>
                     </div>
 
-                    {/* Color-coded Channel Label */}
-                    <div
-                      className={`w-full text-center rounded-[3px] px-0.5 py-0.5 text-[8px] font-extrabold truncate leading-tight ${strip.labelBg} ${strip.labelText}`}
-                    >
-                      {strip.name}
+                    {/* 6. Bottom Channel Number */}
+                    <div className="text-[7px] font-mono text-slate-400 leading-none pb-[1px]">
+                      {strip.chNum}
                     </div>
                   </div>
                 );
@@ -473,6 +485,7 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                 {SUNDAY_LAYERS.map((layer) => {
                   const isActive = activeLayer === layer;
                   const isOwensLayer = layer === 'OWENS LAYER';
+                  const isOwenExtra = layer === 'OWEN Extra';
                   return (
                     <button
                       key={layer}
@@ -488,9 +501,13 @@ export function MixingStationTabletDiagram({ simple = false }: MixingStationDiag
                           ? isActive
                             ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400'
                             : 'bg-[#1a222b] text-emerald-300 border border-emerald-500'
-                          : isActive
-                            ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/70'
-                            : 'bg-[#1d2331] text-slate-300 border border-transparent hover:border-slate-600'
+                          : isOwenExtra
+                            ? isActive
+                              ? 'bg-blue-500/25 text-blue-200 border border-blue-400'
+                              : 'bg-[#182030] text-blue-300 border border-blue-500'
+                            : isActive
+                              ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400/70'
+                              : 'bg-[#2a3140] text-slate-200 border border-transparent hover:border-slate-500'
                       }`}
                     >
                       {layer}
@@ -894,10 +911,10 @@ const DCA_MODE_COPY: Record<DcaModeId, { title: string; badge: string; sentence:
       'IDCAs live only inside Mixing Station, cap how loud volunteers can push Mains, and can ignore channels pulled down to −∞.',
   },
   'mute-groups': {
-    title: 'Mute Groups',
-    badge: 'Instant silence',
+    title: 'VCAs & Mute Groups',
+    badge: 'Lit blue = ON',
     sentence:
-      'Five blue mute keys silence whole sections at once, and a two-finger double-tap pulls up quick mute control anywhere.',
+      'On the five right-side blue VCA keys, lit blue means ON and dim means muted. Two-finger double-tap pulls up Mute Groups anywhere.',
   },
 };
 
@@ -922,14 +939,14 @@ export function MixingStationDcaDiagram({ simple = false }: MixingStationDiagram
   const [idcaLevel, setIdcaLevel] = useState<number>(0);
   const [ignoreNegInf, setIgnoreNegInf] = useState<boolean>(true);
 
-  // Mute Groups state
+  // Blue VCA buttons state (true = ON / lit blue)
   const [quickOverlayOpen, setQuickOverlayOpen] = useState<boolean>(false);
-  const [groupMutes, setGroupMutes] = useState<Record<string, boolean>>({
-    Vocals: false,
-    Band: false,
-    Drums: false,
+  const [vcaActive, setVcaActive] = useState<Record<string, boolean>>({
+    Vocals: true,
+    Band: true,
+    Drums: true,
     Computers: true,
-    'Pastor/Etc': false,
+    'Pastor/Etc': true,
   });
 
   const info = DCA_MODE_COPY[mode];
@@ -1125,7 +1142,7 @@ export function MixingStationDcaDiagram({ simple = false }: MixingStationDiagram
                 Two-finger double-tap {quickOverlayOpen ? '(Quick Mutes Open)' : 'Preview'}
               </button>
               <span className="text-[11px] font-mono text-slate-400">
-                Tap any blue key to mute / unmute
+                Tap any VCA key — lit blue means ON
               </span>
             </div>
 
@@ -1137,24 +1154,24 @@ export function MixingStationDcaDiagram({ simple = false }: MixingStationDiagram
               }`}
             >
               {BLUE_MUTE_GROUPS.map((group) => {
-                const isMuted = Boolean(groupMutes[group]);
+                const isOn = Boolean(vcaActive[group]);
                 return (
                   <button
                     key={group}
                     type="button"
                     onClick={() =>
-                      setGroupMutes((prev) => ({ ...prev, [group]: !prev[group] }))
+                      setVcaActive((prev) => ({ ...prev, [group]: !prev[group] }))
                     }
-                    aria-pressed={isMuted}
+                    aria-pressed={isOn}
                     className={`rounded-md py-2 px-2 text-xs font-extrabold transition-all ${
-                      isMuted
+                      isOn
                         ? 'bg-blue-500 text-white ring-2 ring-white/80 shadow-[0_0_10px_rgba(59,130,246,0.55)]'
-                        : 'bg-blue-900/70 hover:bg-blue-800 text-blue-100 border border-blue-600/50'
+                        : 'bg-[#1b2434] hover:bg-[#232f44] text-slate-400 border border-[#2f3b52]'
                     }`}
                   >
                     <div>{group}</div>
                     <div className="text-[9px] font-mono font-normal opacity-90 mt-0.5">
-                      {isMuted ? 'MUTED' : 'LIVE'}
+                      {isOn ? 'ON' : 'MUTED'}
                     </div>
                   </button>
                 );
