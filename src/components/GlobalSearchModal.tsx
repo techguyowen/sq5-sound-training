@@ -13,6 +13,7 @@ import {
 import type { TrackId } from '../types/domain';
 import type { BoothTab } from './tools/BoothTools';
 import { SQ5_LESSONS } from '../data/sq5Lessons';
+import { MIXING_STATION_LESSONS } from '../data/mixingStationLessons';
 import { FUNDAMENTALS_LESSONS } from '../data/fundamentalsLessons';
 import { SIMULATOR_MISSIONS } from '../data/missions';
 import { CRISIS_SCENARIOS } from '../data/scenarios';
@@ -93,13 +94,19 @@ export function GlobalSearchModal({ open, onClose, onSelect }: GlobalSearchModal
   const searchIndex = useMemo<SearchItem[]>(() => {
     const items: SearchItem[] = [];
 
-    for (const lesson of [...SQ5_LESSONS, ...FUNDAMENTALS_LESSONS]) {
+    for (const lesson of [...SQ5_LESSONS, ...MIXING_STATION_LESSONS, ...FUNDAMENTALS_LESSONS]) {
+      const trackLabel =
+        lesson.track === 'sq5'
+          ? 'SQ-5'
+          : lesson.track === 'mixing-station'
+            ? 'Mixing Station'
+            : 'Live Sound';
       items.push({
         id: `lesson-${lesson.id}`,
         category: 'Lessons',
         title: lesson.title,
         subtitle: lesson.subtitle,
-        badge: `${lesson.track === 'sq5' ? 'SQ-5' : 'Live Sound'} · L${lesson.order}`,
+        badge: `${trackLabel} · L${lesson.order}`,
         searchText: [
           lesson.title,
           lesson.subtitle,

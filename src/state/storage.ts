@@ -96,7 +96,7 @@ function isAppView(value: unknown): value is AppView {
 }
 
 function isTrackId(value: unknown): value is TrackId {
-  return value === 'sq5' || value === 'fundamentals';
+  return value === 'sq5' || value === 'mixing-station' || value === 'fundamentals';
 }
 
 function parsePatchRow(value: unknown): PatchSheetRow | null {

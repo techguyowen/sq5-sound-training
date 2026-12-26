@@ -7,6 +7,7 @@ import { GlobalSearchModal, type SearchJumpTarget } from './components/GlobalSea
 import type { ReturnLessonRef } from './components/curriculum/CurriculumView';
 import type { BoothTab } from './components/tools/BoothTools';
 import { SQ5_LESSONS } from './data/sq5Lessons';
+import { MIXING_STATION_LESSONS } from './data/mixingStationLessons';
 import { FUNDAMENTALS_LESSONS } from './data/fundamentalsLessons';
 import { SIMULATOR_MISSIONS } from './data/missions';
 import { CRISIS_SCENARIOS } from './data/scenarios';
@@ -57,7 +58,9 @@ function parseHashRoute(rawHash: string): ParsedHashRoute | null {
   }
   if (root === 'courses') {
     const track: TrackId | undefined =
-      parts[1] === 'sq5' || parts[1] === 'fundamentals' ? parts[1] : undefined;
+      parts[1] === 'sq5' || parts[1] === 'mixing-station' || parts[1] === 'fundamentals'
+        ? parts[1]
+        : undefined;
     const lessonId = parts[2] || undefined;
     return { view: 'curriculum', track, lessonId };
   }
@@ -210,6 +213,7 @@ function AppShell() {
   const overallPercent = useMemo(() => {
     const total =
       SQ5_LESSONS.length +
+      MIXING_STATION_LESSONS.length +
       FUNDAMENTALS_LESSONS.length +
       SIMULATOR_MISSIONS.length +
       CRISIS_SCENARIOS.length;
@@ -217,6 +221,7 @@ function AppShell() {
 
     const done =
       SQ5_LESSONS.filter((l) => progress.completedLessons.includes(l.id)).length +
+      MIXING_STATION_LESSONS.filter((l) => progress.completedLessons.includes(l.id)).length +
       FUNDAMENTALS_LESSONS.filter((l) => progress.completedLessons.includes(l.id)).length +
       SIMULATOR_MISSIONS.filter((m) => progress.completedMissions.includes(m.id)).length +
       CRISIS_SCENARIOS.filter((s) => Boolean(progress.completedScenarios[s.id])).length;
@@ -239,8 +244,13 @@ function AppShell() {
         if (options?.track) {
           nextTrack = options.track;
         } else if (options?.lessonId) {
-          const isFund = FUNDAMENTALS_LESSONS.some((l) => l.id === options.lessonId);
-          nextTrack = isFund ? 'fundamentals' : 'sq5';
+          if (FUNDAMENTALS_LESSONS.some((l) => l.id === options.lessonId)) {
+            nextTrack = 'fundamentals';
+          } else if (MIXING_STATION_LESSONS.some((l) => l.id === options.lessonId)) {
+            nextTrack = 'mixing-station';
+          } else {
+            nextTrack = 'sq5';
+          }
         }
         nextLessonId = options?.lessonId;
         setCurriculumTrack(nextTrack);

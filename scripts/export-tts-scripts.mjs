@@ -52,8 +52,11 @@ function normalizeForSpeech(raw) {
   s = s.replace(/\bIEM\b/g, 'in-ear monitor');
   s = s.replace(/\bPAFL\b/g, 'P A F L');
   s = s.replace(/\bAMM\b/g, 'A M M');
+  s = s.replace(/\bIDCAs\b/g, 'I D C As');
+  s = s.replace(/\bIDCA\b/g, 'I D C A');
   s = s.replace(/\bDCAs\b/g, 'D C As');
   s = s.replace(/\bDCA\b/g, 'D C A');
+  s = s.replace(/\bFoH\b/g, 'front of house');
   s = s.replace(/\bFOH\b/g, 'front of house');
   s = s.replace(/\bBGVs\b/g, 'background vocals');
   s = s.replace(/\bBGV\b/g, 'background vocal');
@@ -123,10 +126,11 @@ const server = await createServer({
 });
 
 const { SQ5_LESSONS } = await server.ssrLoadModule('/src/data/sq5Lessons.ts');
+const { MIXING_STATION_LESSONS } = await server.ssrLoadModule('/src/data/mixingStationLessons.ts');
 const { FUNDAMENTALS_LESSONS } = await server.ssrLoadModule('/src/data/fundamentalsLessons.ts');
 await server.close();
 
-const allLessons = [...SQ5_LESSONS, ...FUNDAMENTALS_LESSONS];
+const allLessons = [...SQ5_LESSONS, ...MIXING_STATION_LESSONS, ...FUNDAMENTALS_LESSONS];
 const payload = allLessons.map((lesson) => {
   const segments = [];
   const introParts = [lesson.title, lesson.subtitle];

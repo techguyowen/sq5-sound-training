@@ -30,6 +30,7 @@ import type { Lesson, LessonLevel, TrackId } from '../../types/domain';
 import { useProgress } from '../../state/ProgressContext';
 import { SQ5_LESSONS } from '../../data/sq5Lessons';
 import { FUNDAMENTALS_LESSONS } from '../../data/fundamentalsLessons';
+import { MIXING_STATION_LESSONS } from '../../data/mixingStationLessons';
 import { SIMULATOR_MISSIONS } from '../../data/missions';
 import { GLOSSARY_ENTRIES } from '../../data/boothTools';
 import { InteractiveDiagrams, InlineSectionVisual } from './InteractiveDiagrams';
@@ -76,17 +77,27 @@ interface TermRule {
 }
 
 function getCourseSectionLabel(track: TrackId, order: number): string {
-  if (track === 'sq5') {
-    if (order <= 4) return 'Getting Started';
-    if (order <= 6) return 'Foundations';
-    if (order <= 10) return 'Core Mixing';
-    if (order <= 14) return 'Setup & Broadcast';
-    return 'Transition & Pro';
+  switch (track) {
+    case 'sq5':
+      if (order <= 4) return 'Getting Started';
+      if (order <= 6) return 'Foundations';
+      if (order <= 10) return 'Core Mixing';
+      if (order <= 14) return 'Setup & Broadcast';
+      return 'Transition & Pro';
+    case 'mixing-station':
+      if (order <= 2) return 'Tablet Basics';
+      if (order <= 4) return 'Mixing & Tone';
+      return 'Setup & Rescue';
+    case 'fundamentals':
+      if (order <= 4) return 'Getting Started';
+      if (order <= 6) return 'Gain & Metering';
+      if (order <= 10) return 'Mixing & Soundcheck';
+      return 'Acoustics & Fixes';
+    default: {
+      const _exhaustive: never = track;
+      return _exhaustive;
+    }
   }
-  if (order <= 4) return 'Getting Started';
-  if (order <= 6) return 'Gain & Metering';
-  if (order <= 10) return 'Mixing & Soundcheck';
-  return 'Acoustics & Fixes';
 }
 
 const TRAILING_CUE_STOP =
@@ -189,6 +200,36 @@ const LANDING_CUES: Partial<Record<string, readonly string[]>> = {
     'Voice clarity beats loudness on every sermon mic.',
     'Mute the speaking mic before switching to loud video.',
     'Keep backup handheld muted until Pastor needs it.',
+  ],
+  'ms-tablet-tour': [
+    'Check LR Mix top-left before moving faders.',
+    'House (all) on the left caps safe room volume.',
+    'Five blue right-side keys mute whole band groups.',
+    'Skip Service Start/Stop and fade walk-in music manually.',
+  ],
+  'ms-edit-layers': [
+    'Edit OWENS LAYER week to week; OWEN Extra is overflow.',
+    'Tap channels to add or remove them from a layer.',
+    'Drag bottom tiles to reorder; tap + for spacers.',
+    'Leave the fixed layers and Groups (DO NOT TOUCH) alone.',
+  ],
+  'ms-dcas-idcas-mutes': [
+    'SQ-5 DCAs live on the desk and sync everywhere.',
+    'Mixing Station IDCAs live in the app only.',
+    'Enable DCA Spill to open group mics in one tap.',
+    'Double-tap with two fingers to open Mute Groups.',
+  ],
+  'ms-channel-view': [
+    'Tap any mic header to open Gate, EQ, and Comp.',
+    'RTA shows live pitch bars right behind your EQ curve.',
+    'Turn on RTA Follow so bars match the mic you open.',
+    'Every tablet tab mirrors the physical SQ-5 screen.',
+  ],
+  'ms-connect-rescue': [
+    'SQ-5 allows up to 2 Mixing Station FoH tablets.',
+    'Migrating from Si Impact requires remapping channel offsets.',
+    'Re-Gain only works from the app and resets on reconnect.',
+    'If Wi-Fi drops, room audio keeps playing — walk to the SQ-5.',
   ],
 };
 
@@ -566,11 +607,36 @@ export function CurriculumView({
     useProgress();
 
   const sortedSq5 = useMemo(() => SQ5_LESSONS.slice().sort((a, b) => a.order - b.order), []);
+  const sortedMs = useMemo(
+    () => MIXING_STATION_LESSONS.slice().sort((a, b) => a.order - b.order),
+    [],
+  );
   const sortedFund = useMemo(
     () => FUNDAMENTALS_LESSONS.slice().sort((a, b) => a.order - b.order),
     [],
   );
-  const allLessons: Lesson[] = useMemo(() => [...sortedSq5, ...sortedFund], [sortedSq5, sortedFund]);
+  const allLessons: Lesson[] = useMemo(
+    () => [...sortedSq5, ...sortedMs, ...sortedFund],
+    [sortedSq5, sortedMs, sortedFund],
+  );
+
+  const getTrackList = useCallback(
+    (track: TrackId): Lesson[] => {
+      switch (track) {
+        case 'sq5':
+          return sortedSq5;
+        case 'mixing-station':
+          return sortedMs;
+        case 'fundamentals':
+          return sortedFund;
+        default: {
+          const _exhaustive: never = track;
+          return _exhaustive;
+        }
+      }
+    },
+    [sortedSq5, sortedMs, sortedFund],
+  );
 
   const resolvedInitialTrack: TrackId = useMemo(() => {
     if (initialLessonId) {
@@ -606,7 +672,7 @@ export function CurriculumView({
     if (initialLessonId && allLessons.some((l) => l.id === initialLessonId)) {
       return initialLessonId;
     }
-    const defaultList = resolvedInitialTrack === 'sq5' ? sortedSq5 : sortedFund;
+    const defaultList = getTrackList(resolvedInitialTrack);
     const filtered =
       initialLevel === 'All' ? defaultList : defaultList.filter((l) => l.level === initialLevel);
     return (filtered[0] ?? defaultList[0])?.id ?? '';
@@ -662,7 +728,7 @@ export function CurriculumView({
       }
     }
     setActiveTrack(initialTrack);
-    const list = initialTrack === 'sq5' ? sortedSq5 : sortedFund;
+    const list = getTrackList(initialTrack);
     const filtered =
       initialLevel === 'All' ? list : list.filter((l) => l.level === initialLevel);
     const nextId = (filtered[0] ?? list[0])?.id;
@@ -675,7 +741,7 @@ export function CurriculumView({
       setSectionExpanded({});
       setActivePopover(null);
     }
-  }, [initialTrack, initialLessonId, initialLevel, allLessons, sortedSq5, sortedFund]);
+  }, [initialTrack, initialLessonId, initialLevel, allLessons, getTrackList]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -718,8 +784,8 @@ export function CurriculumView({
   }, [contextMenu]);
 
   const trackLessons = useMemo(
-    () => (activeTrack === 'sq5' ? sortedSq5 : sortedFund),
-    [activeTrack, sortedSq5, sortedFund],
+    () => getTrackList(activeTrack),
+    [activeTrack, getTrackList],
   );
 
   const filteredTrackLessons = useMemo(() => {
@@ -1244,7 +1310,7 @@ export function CurriculumView({
   const handleSwitchTrack = (track: TrackId, stayInIndex = false) => {
     setActiveTrack(track);
     if (stayInIndex) return;
-    const list = track === 'sq5' ? sortedSq5 : sortedFund;
+    const list = getTrackList(track);
     const match = list[0];
     if (match) {
       setActiveLessonId(match.id);
@@ -1547,11 +1613,11 @@ export function CurriculumView({
               All Lessons
             </h1>
 
-            <div className="inline-flex p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] self-start">
+            <div className="grid grid-cols-3 p-1 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] self-start">
               <button
                 type="button"
                 onClick={() => handleSwitchTrack('sq5', true)}
-                className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors ${
                   activeTrack === 'sq5'
                     ? 'bg-[var(--bg-surface)] text-[var(--accent-cyan)] shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1561,8 +1627,19 @@ export function CurriculumView({
               </button>
               <button
                 type="button"
+                onClick={() => handleSwitchTrack('mixing-station', true)}
+                className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors ${
+                  activeTrack === 'mixing-station'
+                    ? 'bg-[var(--bg-surface)] text-[var(--accent-amber)] shadow-sm'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Mixing Station ({sortedMs.length})
+              </button>
+              <button
+                type="button"
                 onClick={() => handleSwitchTrack('fundamentals', true)}
-                className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors ${
                   activeTrack === 'fundamentals'
                     ? 'bg-[var(--bg-surface)] text-[var(--accent-emerald)] shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

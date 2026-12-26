@@ -6,6 +6,7 @@ import {
   TRANSLATOR_ENTRIES,
 } from '../data/boothTools';
 import { FUNDAMENTALS_LESSONS } from '../data/fundamentalsLessons';
+import { MIXING_STATION_LESSONS } from '../data/mixingStationLessons';
 import { SIMULATOR_MISSIONS } from '../data/missions';
 import { CRISIS_SCENARIOS } from '../data/scenarios';
 import { SQ5_LESSONS } from '../data/sq5Lessons';
@@ -17,6 +18,7 @@ import type {
   LessonAudioDemoId,
   LessonLevel,
   SimulatorGuideTarget,
+  TrackId,
 } from '../types/domain';
 
 const VALID_LEVELS: ReadonlySet<LessonLevel> = new Set([
@@ -55,6 +57,11 @@ const VALID_DIAGRAM_KINDS: ReadonlySet<DiagramKind> = new Set([
   'platform-translator-map',
   'sermon-media-handoff',
   'gain-stage-ladder',
+  'ms-tablet-layout',
+  'ms-layer-editor',
+  'ms-dca-idca-map',
+  'ms-channel-view',
+  'ms-sq5-connect',
 ]);
 
 const VALID_INLINE_VISUALS: ReadonlySet<InlineVisualKind> = new Set([
@@ -113,7 +120,7 @@ const VALID_GUIDE_TARGETS: ReadonlySet<SimulatorGuideTarget> = new Set([
 
 const VALID_MISSION_IDS = new Set(SIMULATOR_MISSIONS.map((m) => m.id));
 
-function validateLessonSet(lessons: Lesson[], expectedTrack: 'sq5' | 'fundamentals') {
+function validateLessonSet(lessons: Lesson[], expectedTrack: TrackId) {
   expect(lessons.length).toBeGreaterThan(0);
 
   const lessonIds = new Set<string>();
@@ -192,7 +199,13 @@ function assertBalancedCorrectIndices(lessons: Lesson[]) {
   }
 }
 
-const TRIMMED = new Set<string>([]);
+const TRIMMED = new Set<string>([
+  'ms-tablet-tour',
+  'ms-edit-layers',
+  'ms-dcas-idcas-mutes',
+  'ms-channel-view',
+  'ms-connect-rescue',
+]);
 const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 describe('Curriculum data integrity', () => {
@@ -200,12 +213,16 @@ describe('Curriculum data integrity', () => {
     validateLessonSet(SQ5_LESSONS, 'sq5');
   });
 
+  it('validates all MIXING_STATION_LESSONS', () => {
+    validateLessonSet(MIXING_STATION_LESSONS, 'mixing-station');
+  });
+
   it('validates all FUNDAMENTALS_LESSONS', () => {
     validateLessonSet(FUNDAMENTALS_LESSONS, 'fundamentals');
   });
 
   it('keeps trimmed lessons short', () => {
-    for (const lesson of [...SQ5_LESSONS, ...FUNDAMENTALS_LESSONS]) {
+    for (const lesson of [...SQ5_LESSONS, ...MIXING_STATION_LESSONS, ...FUNDAMENTALS_LESSONS]) {
       if (!TRIMMED.has(lesson.id)) continue;
       for (const section of lesson.sections) {
         for (const paragraph of section.body.split(/\n\s*\n/)) {
@@ -215,13 +232,19 @@ describe('Curriculum data integrity', () => {
     }
   });
 
-  it('opens both tracks with Absolute Basics lessons and validates summaryCard when present', () => {
+  it('opens all tracks with Absolute Basics lessons and validates summaryCard when present', () => {
     for (const lesson of SQ5_LESSONS.slice(0, 4)) {
       expect(lesson.level).toBe('Absolute Basics');
       if (lesson.summaryCard) {
         expect(lesson.summaryCard.title.trim().length).toBeGreaterThan(0);
         expect(lesson.summaryCard.points.length).toBeGreaterThan(0);
       }
+    }
+    for (const lesson of MIXING_STATION_LESSONS.slice(0, 2)) {
+      expect(lesson.level).toBe('Absolute Basics');
+      expect(lesson.summaryCard).toBeDefined();
+      expect(lesson.summaryCard!.title.trim().length).toBeGreaterThan(0);
+      expect(lesson.summaryCard!.points.length).toBeGreaterThan(0);
     }
     for (const lesson of FUNDAMENTALS_LESSONS.slice(0, 4)) {
       expect(lesson.level).toBe('Absolute Basics');
@@ -232,15 +255,16 @@ describe('Curriculum data integrity', () => {
     }
   });
 
-  it('has balanced quiz correctIndex distribution (>= 20% for each of 0, 1, 2, 3) across both tracks', () => {
+  it('has balanced quiz correctIndex distribution (>= 20% for each of 0, 1, 2, 3) across all tracks', () => {
     assertBalancedCorrectIndices(SQ5_LESSONS);
+    assertBalancedCorrectIndices(MIXING_STATION_LESSONS);
     assertBalancedCorrectIndices(FUNDAMENTALS_LESSONS);
   });
 
   it('has globally unique lesson and quiz question IDs and valid relatedMissionIds', () => {
     expect(SIMULATOR_MISSIONS.length).toBeGreaterThan(0);
 
-    const allLessons = [...SQ5_LESSONS, ...FUNDAMENTALS_LESSONS];
+    const allLessons = [...SQ5_LESSONS, ...MIXING_STATION_LESSONS, ...FUNDAMENTALS_LESSONS];
     expect(allLessons.length).toBeGreaterThan(0);
     const lessonIds = allLessons.map((l) => l.id);
     expect(new Set(lessonIds).size).toBe(lessonIds.length);
@@ -264,7 +288,7 @@ describe('Curriculum data integrity', () => {
   });
 
   it('uses all inlineVisual IDs and audioDemo IDs at least once across the curriculum', () => {
-    const allLessons = [...SQ5_LESSONS, ...FUNDAMENTALS_LESSONS];
+    const allLessons = [...SQ5_LESSONS, ...MIXING_STATION_LESSONS, ...FUNDAMENTALS_LESSONS];
     const usedInlineVisuals = new Set<InlineVisualKind>();
     const usedAudioDemos = new Set<LessonAudioDemoId>();
 

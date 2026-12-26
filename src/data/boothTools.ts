@@ -940,6 +940,56 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     sundayExample:
       'With Aux-Fed Subs, the Pastor’s headset never even connects to the subwoofer bus, keeping speech crystal clear while worship Kick and Bass stay full and punchy.',
   },
+  {
+    id: 'glos-ms-idca',
+    term: 'IDCA (Mixing Station)',
+    shortLabel: 'App-Only Group Fader',
+    category: 'Mixing & Routing',
+    plainEnglish:
+      'A software-only master fader built inside Mixing Station that moves assigned SQ-5 channels over Wi-Fi without using one of the console’s 8 hardware DCAs.',
+    sundayExample:
+      'Your left-edge House (all) fader is a capped IDCA limited to -10 to +2 dB for safe sanctuary trims.',
+  },
+  {
+    id: 'glos-ms-rta-follow',
+    term: 'RTA Follow',
+    shortLabel: 'Auto-Tracking EQ Bars',
+    category: 'SQ-5 Buttons & Screen',
+    plainEnglish:
+      'Locks the live frequency bars behind the EQ curve to whichever microphone header you tap instead of staying stuck on Main LR.',
+    sundayExample:
+      'Tap Pastor, turn on RTA Follow, and the tallest spiking bar pinpoints the exact feedback pitch to notch.',
+  },
+  {
+    id: 'glos-ms-regain',
+    term: 'Re-Gain (Mixing Station)',
+    shortLabel: 'Auto Fader Gain Trim',
+    category: 'Mixing & Routing',
+    plainEnglish:
+      'Counter-moves channel faders when you change preamp gain inside Mixing Station to hold room volume steady; works only from app moves and resets on reconnect.',
+    sundayExample:
+      'If a singer warms up hot, Re-Gain lets you lower app gain 3 dB while nudging the fader up, stopping at red limit lines.',
+  },
+  {
+    id: 'glos-ms-dca-spill',
+    term: 'DCA Spill',
+    shortLabel: 'Tap DCA to Open Mics',
+    category: 'Mixing & Routing',
+    plainEnglish:
+      'A Mixing Station setting (App Settings → Mixer → DCA Spill) that expands a hardware DCA into only its assigned channels when you tap it.',
+    sundayExample:
+      'Tap the Vocals DCA to grab Lead Vocal quickly, or press-and-hold the DCA to edit its member mics.',
+  },
+  {
+    id: 'glos-ms-sof',
+    term: 'Sends on Faders (SENDS/etc.)',
+    shortLabel: 'Tablet Send Mix Mode',
+    category: 'Mixing & Routing',
+    plainEnglish:
+      'Mixing Station’s top SENDS/etc. bar switches every fader to control levels feeding a chosen Aux, Sub, or FX bus instead of Main LR.',
+    sundayExample:
+      'Check the top-left badge reads LR Mix right after tweaking Sub Sends so your next slider move controls the sanctuary.',
+  },
 ];
 
 export const TRANSLATOR_ENTRIES: TranslatorEntry[] = [

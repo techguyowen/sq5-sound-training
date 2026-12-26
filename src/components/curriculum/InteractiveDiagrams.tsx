@@ -31,6 +31,13 @@ import {
   SermonMediaHandoffDiagram,
 } from './ConceptDiagramsExtra';
 import { CablesPlugsDiagram, SendsOnFadersDiagram, SQ5PanelsDiagram } from './HardwareDiagrams';
+import {
+  MixingStationChannelDiagram,
+  MixingStationConnectDiagram,
+  MixingStationDcaDiagram,
+  MixingStationLayerEditorDiagram,
+  MixingStationTabletDiagram,
+} from './MixingStationDiagrams';
 import { SQ5EqPreview } from './SQ5EqPreview';
 
 export { InlineSectionVisual };
@@ -855,6 +862,16 @@ export function InteractiveDiagrams({ kind, simple = false }: InteractiveDiagram
       return <GainStageLadderDiagram />;
     case 'sq5-eq-screen':
       return simple ? <SimpleSq5EqPreview /> : <SQ5EqPreview />;
+    case 'ms-tablet-layout':
+      return <MixingStationTabletDiagram simple={simple} />;
+    case 'ms-layer-editor':
+      return <MixingStationLayerEditorDiagram simple={simple} />;
+    case 'ms-dca-idca-map':
+      return <MixingStationDcaDiagram simple={simple} />;
+    case 'ms-channel-view':
+      return <MixingStationChannelDiagram simple={simple} />;
+    case 'ms-sq5-connect':
+      return <MixingStationConnectDiagram simple={simple} />;
     default: {
       const _exhaustive: never = kind;
       return _exhaustive;

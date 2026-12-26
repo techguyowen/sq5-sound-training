@@ -1,6 +1,6 @@
 export type AppView = 'dashboard' | 'curriculum' | 'simulator' | 'drills' | 'tools';
 
-export type TrackId = 'sq5' | 'fundamentals';
+export type TrackId = 'sq5' | 'mixing-station' | 'fundamentals';
 
 export type DiagramKind =
   | 'signal-flow'
@@ -30,7 +30,12 @@ export type DiagramKind =
   | 'platform-translator-map'
   | 'sermon-media-handoff'
   | 'gain-stage-ladder'
-  | 'sq5-eq-screen';
+  | 'sq5-eq-screen'
+  | 'ms-tablet-layout'
+  | 'ms-layer-editor'
+  | 'ms-dca-idca-map'
+  | 'ms-channel-view'
+  | 'ms-sq5-connect';
 
 export type InlineVisualKind =
   | 'talkback-routing'
